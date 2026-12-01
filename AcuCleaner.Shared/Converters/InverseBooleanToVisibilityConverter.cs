@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 
-namespace AcuCleanerWPF.Converters
+namespace AcuCleaner.Shared.Converters
 {
     /// <summary>
     /// Converts a boolean to <see cref="Visibility.Visible"/> when it is <c>false</c>, otherwise <see cref="Visibility.Collapsed"/>.

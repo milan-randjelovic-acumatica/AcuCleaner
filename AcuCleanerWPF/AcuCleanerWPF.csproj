@@ -16,14 +16,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="Images\database.png" />
-    <Resource Include="Images\folder.png" />
-    <Resource Include="Images\instance.png" />
-    <Resource Include="Images\registry.png" />
-    <Resource Include="Images\warning.png" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.3" />
     <PackageReference Include="Microsoft.Data.SqlClient.SNI.Runtime" Version="6.0.3" />
     <PackageReference Include="Microsoft.Web.Administration" Version="11.1.0" />
@@ -32,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AcuCleaner.Models\AcuCleaner.Models.csproj" />
     <ProjectReference Include="..\AcuCleaner.Services\AcuCleaner.Services.csproj" />
+    <ProjectReference Include="..\AcuCleaner.Shared\AcuCleaner.Shared.csproj" />
   </ItemGroup>
 
 </Project>

@@ -13,12 +13,12 @@ namespace AcuCleanerWPF
         {
             DispatcherUnhandledException += (sender, args) =>
             {
-                AcuCleanerWPF.MainWindow.HandleError(args.Exception.Message);
+                AcuCleaner.Shared.AcuCleanerView.HandleError(args.Exception.Message);
                 args.Handled = true;
             };
 
             AppDomain.CurrentDomain.UnhandledException += (sender, args) =>
-                AcuCleanerWPF.MainWindow.HandleError(args.ExceptionObject?.ToString() ?? "An unexpected error occurred.");
+                AcuCleaner.Shared.AcuCleanerView.HandleError(args.ExceptionObject?.ToString() ?? "An unexpected error occurred.");
 
             base.OnStartup(e);
         }

@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 
-namespace AcuCleanerWPF.Converters
+namespace AcuCleaner.Shared.Converters
 {
     /// <summary>
     /// Converts a string to <see cref="Visibility.Visible"/> when it is non-empty, otherwise <see cref="Visibility.Collapsed"/>.
