@@ -72,20 +72,20 @@ jobs:
       - name: Verify publish output
         run: |
           $publishDirectory = 'artifacts/AcuCleanerWPF-win-x64'
-          $executable = Join-Path $publishDirectory 'AcuCleanerWPF.exe'
+          $executable = Join-Path $publishDirectory 'AcuCleaner.exe'
           if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
-            throw 'Missing publish file: AcuCleanerWPF.exe'
+            throw 'Missing publish file: AcuCleaner.exe'
           }
           $files = @(Get-ChildItem -LiteralPath $publishDirectory -File -Recurse -Force)
           if ($files.Count -ne 1 -or $files[0].Length -eq 0) {
-            throw "Expected a single non-empty AcuCleanerWPF.exe; found: $($files.Name -join ', ')"
+            throw "Expected a single non-empty AcuCleaner.exe; found: $($files.Name -join ', ')"
           }
 
       - name: Upload Windows x64 application
         uses: actions/upload-artifact@v7.0.2
         with:
           name: AcuCleanerWPF-win-x64
-          path: artifacts/AcuCleanerWPF-win-x64/AcuCleanerWPF.exe
+          path: artifacts/AcuCleanerWPF-win-x64/AcuCleaner.exe
           if-no-files-found: error
           include-hidden-files: true
           overwrite: true
@@ -117,7 +117,7 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           $tag = $env:RELEASE_TAG
-          $asset = 'artifacts/AcuCleanerWPF-win-x64/AcuCleanerWPF.exe'
+          $asset = 'artifacts/AcuCleanerWPF-win-x64/AcuCleaner.exe'
 
           $tagInfo = gh api "repos/$env:GH_REPO/git/ref/tags/$tag" | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { throw 'Unable to verify release tag' }
