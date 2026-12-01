@@ -1,169 +1,101 @@
-﻿<UserControl x:Class="AcuCleaner.Shared.AcuCleanerView"
+<UserControl x:Class="AcuCleaner.Shared.AcuCleanerView"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:converters="clr-namespace:AcuCleaner.Shared.Converters"
         mc:Ignorable="d"
-        d:DesignHeight="600" d:DesignWidth="900"
-        Background="{DynamicResource ToolWindowBackgroundBrush}"
-        Foreground="White"
+        d:DesignHeight="640" d:DesignWidth="1100"
         Loaded="UserControl_Loaded"
         KeyDown="HandleKeyDown">
-    <!-- The host must provide a ToolWindowBackgroundBrush resource in an ancestor scope. -->
+    <!--
+        The view does not define any theme of its own. The host supplies the control styles and these brushes:
+        CardBackgroundFillColorDefaultBrush, CardStrokeColorDefaultBrush, TextFillColorSecondaryBrush, SystemFillColorCautionBrush,
+        the AcuPrimaryButtonStyle style and the Acu* layout metrics (see Themes\ViewMetrics.xaml; Themes\VsTheme.xaml is a reference theme).
+    -->
     <UserControl.Resources>
         <converters:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
         <converters:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter"/>
-        <SolidColorBrush x:Key="{x:Static SystemColors.MenuBrushKey}" Color="Black"/>
-        <SolidColorBrush x:Key="{x:Static SystemColors.MenuTextBrushKey}" Color="White"/>
-        <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="White"/>
-        <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="Black"/>
+        <converters:VisibilityToBooleanConverter x:Key="VisibilityToBooleanConverter"/>
 
-        <Style TargetType="{x:Type Menu}">
-            <Setter Property="OverridesDefaultStyle" Value="True"/>
-            <Setter Property="Background" Value="{DynamicResource ToolWindowBackgroundBrush}"/>
-            <Setter Property="Foreground" Value="White"/>
+        <Style x:Key="RowExpanderToggleStyle" TargetType="{x:Type ToggleButton}">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type DataGridRow}}}"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type Menu}">
-                        <Border Background="{TemplateBinding Background}"
-                                BorderBrush="#FF808080"
-                                BorderThickness="0,0,0,1"
-                                Padding="2,1">
-                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                        <Border Background="Transparent" Width="22" Height="22">
+                            <Path x:Name="Chevron"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"
+                                  Data="M 0 0 L 4 4 L 0 8"
+                                  RenderTransformOrigin="0.3,0.5">
+                                <Path.RenderTransform>
+                                    <RotateTransform Angle="0"/>
+                                </Path.RenderTransform>
+                            </Path>
                         </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style TargetType="{x:Type MenuItem}">
-            <Setter Property="OverridesDefaultStyle" Value="True"/>
-            <Setter Property="Background" Value="{DynamicResource ToolWindowBackgroundBrush}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Padding" Value="10,4"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type MenuItem}">
-                        <Grid SnapsToDevicePixels="True">
-                            <Border x:Name="ItemBorder"
-                                    Background="{TemplateBinding Background}"
-                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="1">
-                                <Grid Margin="2,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ContentPresenter x:Name="IconHost"
-                                                  ContentSource="Icon"
-                                                  Margin="4,2,6,2"
-                                                  VerticalAlignment="Center"/>
-                                    <ContentPresenter x:Name="HeaderHost"
-                                                  Grid.Column="1"
-                                                  ContentSource="Header"
-                                                  Margin="{TemplateBinding Padding}"
-                                                  RecognizesAccessKey="True"
-                                                  VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="GestureText"
-                                               Grid.Column="2"
-                                               Margin="20,0,12,0"
-                                               VerticalAlignment="Center"
-                                               Foreground="{TemplateBinding Foreground}"
-                                               Text="{TemplateBinding InputGestureText}"/>
-                                    <Path x:Name="SubmenuArrow"
-                                          Grid.Column="3"
-                                          Margin="8,0,4,0"
-                                          VerticalAlignment="Center"
-                                          Fill="{TemplateBinding Foreground}"
-                                          Data="M 0 0 L 4 3.5 L 0 7 Z"
-                                          Visibility="Collapsed"/>
-                                </Grid>
-                            </Border>
-                            <Popup x:Name="PART_Popup"
-                                   AllowsTransparency="True"
-                                   Focusable="False"
-                                   IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
-                                   Placement="Bottom"
-                                   PopupAnimation="Fade">
-                                <Border Background="{DynamicResource ToolWindowBackgroundBrush}"
-                                        BorderBrush="#FF808080"
-                                        BorderThickness="1"
-                                        Padding="1">
-                                    <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
-                                </Border>
-                            </Popup>
-                        </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="Role" Value="TopLevelHeader">
-                                <Setter Property="Padding" Value="6,2"/>
-                                <Setter TargetName="ItemBorder" Property="BorderThickness" Value="0"/>
-                                <Setter TargetName="GestureText" Property="Visibility" Value="Collapsed"/>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chevron" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <RotateTransform Angle="90"/>
+                                    </Setter.Value>
+                                </Setter>
                             </Trigger>
-                            <Trigger Property="Role" Value="SubmenuHeader">
-                                <Setter Property="Padding" Value="8,4"/>
-                                <Setter TargetName="PART_Popup" Property="Placement" Value="Right"/>
-                                <Setter TargetName="SubmenuArrow" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                            <Trigger Property="Role" Value="SubmenuItem">
-                                <Setter Property="Padding" Value="8,4"/>
-                            </Trigger>
-                            <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="#FF2D2D30"/>
-                                <Setter Property="Foreground" Value="White"/>
-                            </Trigger>
-                            <Trigger Property="IsSubmenuOpen" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="#FF2D2D30"/>
-                                <Setter Property="Foreground" Value="White"/>
-                            </Trigger>
-                            <Trigger Property="Icon" Value="{x:Null}">
-                                <Setter TargetName="IconHost" Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Foreground" Value="#FF7A7A7A"/>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chevron" Property="StrokeThickness" Value="2.25"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style TargetType="{x:Type GroupBox}">
-            <Setter Property="BorderThickness" Value="0.5"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="#FF808080"/>
+        <Style x:Key="DetailLabelStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="4,2"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
         </Style>
-        <Style TargetType="{x:Type CheckBox}">
-            <Setter Property="Foreground" Value="White"/>
+        <Style x:Key="DetailValueStyle" TargetType="{x:Type DockPanel}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <EventSetter Event="MouseLeftButtonDown" Handler="DetailValue_MouseLeftButtonDown"/>
         </Style>
-        <Style TargetType="{x:Type Button}">
-            <Setter Property="Background" Value="{DynamicResource ToolWindowBackgroundBrush}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="#FF808080"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
-                    <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/>
-                </Trigger>
-                <Trigger Property="IsPressed" Value="True">
-                    <Setter Property="Background" Value="#FF3A3D41"/>
-                    <Setter Property="Foreground" Value="White"/>
-                </Trigger>
-            </Style.Triggers>
+
+        <Style x:Key="CardStyle" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource AcuCardCornerRadius}"/>
+            <Setter Property="Padding" Value="{DynamicResource AcuCardPadding}"/>
         </Style>
-        <Style TargetType="{x:Type DataGridColumnHeader}">
-            <Setter Property="Background" Value="{DynamicResource ToolWindowBackgroundBrush}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="White"/>
+        <Style x:Key="CardTitleStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="{DynamicResource AcuTitleFontSize}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="OptionStyle" TargetType="{x:Type CheckBox}" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="Margin" Value="{DynamicResource AcuOptionMargin}"/>
+            <!-- The default CheckBox style hard-codes its text color; follow the color the host gives the view instead. -->
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+        </Style>
+        <Style x:Key="CellTextStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="4,0"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="CellIconStyle" TargetType="{x:Type Image}">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Margin" Value="2,0,4,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </UserControl.Resources>
     <DockPanel>
 
         <!-- Menu bar (File / Tools) -->
-        <Menu DockPanel.Dock="Top"
-              Background="{DynamicResource ToolWindowBackgroundBrush}"
-              Foreground="White">
+        <Menu DockPanel.Dock="Top">
             <MenuItem Header="File">
                 <MenuItem Header="Refresh"       InputGestureText="F5"      Click="RefreshMenuItem_Click"/>
                 <MenuItem Header="Exit"          InputGestureText="Alt+F4"  Click="ExitMenuItem_Click"/>
@@ -176,290 +108,270 @@
                 <Separator/>
                 <MenuItem Header="Apply All Patches"       InputGestureText="Ctrl+P" Click="ApplyAllPatchesMenuItem_Click"/>
             </MenuItem>
+            <!-- Empty by default; hosts that want options populate it and make it visible. -->
+            <MenuItem x:Name="optionsMenuItem" Header="Options" Visibility="Collapsed"/>
             <MenuItem Header="Help">
                 <MenuItem Header="About" InputGestureText="F1" Click="AboutMenuItem_Click"/>
             </MenuItem>
         </Menu>
 
-        <!--Status bar -->
-        <StatusBar DockPanel.Dock="Bottom"
-                   Background="{DynamicResource ToolWindowBackgroundBrush}">
-            <StatusBarItem>
-                <TextBlock x:Name="statusLabel" Text="Ready" Foreground="White"/>
-            </StatusBarItem>
-            <StatusBarItem HorizontalAlignment="Right">
+        <!-- Status bar -->
+        <Border DockPanel.Dock="Bottom"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="{DynamicResource AcuStatusBarPadding}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="statusLabel"
+                           Text="Ready"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
                 <ProgressBar x:Name="progressBar"
-                             Width="100" Height="14"
+                             Grid.Column="1"
+                             Width="140" Height="4"
+                             Margin="12,0,0,0"
+                             VerticalAlignment="Center"
                              IsIndeterminate="True"
                              Visibility="Collapsed"/>
-            </StatusBarItem>
-        </StatusBar>
+            </Grid>
+        </Border>
 
         <!-- Main content -->
-        <Grid Margin="4">
+        <Grid Margin="{DynamicResource AcuContentMargin}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="230"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Instances GroupBox + DataGrid  -->
-            <GroupBox Grid.Column="0" Header="Instances" Margin="0,0,4,0">
-                <DataGrid x:Name="dataGrid"
-                          AutoGenerateColumns="False"
-                          CanUserAddRows="False"
-                          CanUserDeleteRows="False"
-                          SelectionMode="Extended"
-                          SelectionUnit="FullRow"
-                          IsReadOnly="True"
-                          GridLinesVisibility="Horizontal"
-                          HeadersVisibility="Column"
-                          Background="{DynamicResource ToolWindowBackgroundBrush}"
-                          Foreground="White"
-                          BorderBrush="#FF808080"
-                          RowBackground="{DynamicResource ToolWindowBackgroundBrush}"
-                          AlternatingRowBackground="{DynamicResource ToolWindowBackgroundBrush}"
-                          HorizontalGridLinesBrush="#FF303030"
-                          VerticalGridLinesBrush="#FF303030"
-                          MouseDoubleClick="DataGrid_MouseDoubleClick">
-                    <DataGrid.RowStyle>
-                        <Style TargetType="{x:Type DataGridRow}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Active}" Value="False">
-                                    <Setter Property="Foreground" Value="Orange"/>
-                                    <Setter Property="ToolTip"    Value="App doesn`t exist in IIS"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </DataGrid.RowStyle>
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="#"                  Binding="{Binding Id}"               Width="45"  IsReadOnly="True"/>
-                        <DataGridTemplateColumn Header="Instance" SortMemberPath="InstanceName">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
+            <!-- Instances card -->
+            <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="{DynamicResource AcuInstancesCardMargin}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Orientation="Horizontal" Margin="{DynamicResource AcuCardTitleMargin}">
+                        <TextBlock Text="Instances" Style="{StaticResource CardTitleStyle}"/>
+                        <TextBlock x:Name="instanceCountLabel"
+                                   Margin="10,0,0,1"
+                                   VerticalAlignment="Bottom"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+
+                    <DataGrid x:Name="dataGrid"
+                              Grid.Row="1"
+                              AutoGenerateColumns="False"
+                              CanUserAddRows="False"
+                              CanUserDeleteRows="False"
+                              CanUserResizeRows="False"
+                              SelectionMode="Extended"
+                              SelectionUnit="FullRow"
+                              IsReadOnly="True"
+                              RowDetailsVisibilityMode="Collapsed"
+                              GridLinesVisibility="Horizontal"
+                              HeadersVisibility="Column"
+                              Background="Transparent"
+                              RowBackground="Transparent"
+                              AlternatingRowBackground="Transparent"
+                              BorderThickness="0"
+                              MouseDoubleClick="DataGrid_MouseDoubleClick">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="{x:Type DataGridRow}" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                <!-- A fixed Height would clip the row details, so the row height is a minimum. -->
+                                <Setter Property="MinHeight" Value="{DynamicResource AcuRowHeight}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Active}" Value="False">
+                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                        <Setter Property="ToolTip"    Value="App doesn`t exist in IIS"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Width="28" CanUserSort="False" CanUserResize="False">
+                                                            <DataGridTemplateColumn.CellTemplate>
+                                                                <DataTemplate>
+                                                                    <ToggleButton Style="{StaticResource RowExpanderToggleStyle}"
+                                                                                  ToolTip="Show details"
+                                                                                  IsChecked="{Binding DetailsVisibility, Mode=TwoWay, RelativeSource={RelativeSource AncestorType={x:Type DataGridRow}}, Converter={StaticResource VisibilityToBooleanConverter}}"/>
+                                                                </DataTemplate>
+                                                            </DataGridTemplateColumn.CellTemplate>
+                                                        </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Instance" Width="*" SortMemberPath="InstanceName">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding InstanceName}" Style="{StaticResource CellTextStyle}"/>
+                                            <Image Grid.Column="1" Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/instance.png"
+                                                   Visibility="{Binding InstanceName, Converter={StaticResource StringToVisibilityConverter}}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Status" Width="80" SortMemberPath="Status">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Status}" Style="{StaticResource CellTextStyle}"/>
+                                            <Image Grid.Column="1" Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/warning.png"
+                                                   Visibility="{Binding Active, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Installed On" Binding="{Binding InstalledOn, StringFormat=\{0:d\}}" Width="95" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
+                            <DataGridTextColumn Header="Version" Binding="{Binding DatabaseVersion}" SortMemberPath="DatabaseVersion" Width="110" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
+                        </DataGrid.Columns>
+                        <DataGrid.RowDetailsTemplate>
+                            <DataTemplate>
+                                <Border Margin="28,0,0,6" Padding="8,4"
+                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="2,0,0,0">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150"/>
                                             <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding InstanceName}" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                                        <Image Grid.Column="1" Source="/AcuCleaner.Shared;component/Images/instance.png" Width="16" Height="16" Margin="2,0,4,0" VerticalAlignment="Center"
-                                               Visibility="{Binding InstanceName, Converter={StaticResource StringToVisibilityConverter}}"/>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <TextBlock Grid.Row="0" Text="Path" Style="{StaticResource DetailLabelStyle}"/>
+                                        <DockPanel Grid.Row="0" Grid.Column="1" Style="{StaticResource DetailValueStyle}" Tag="Path">
+                                            <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
+                                            <TextBlock Text="{Binding Path}" Style="{StaticResource CellTextStyle}"/>
+                                        </DockPanel>
+
+                                        <TextBlock Grid.Row="1" Text="AspTempFiles Path" Style="{StaticResource DetailLabelStyle}"/>
+                                        <DockPanel Grid.Row="1" Grid.Column="1" Style="{StaticResource DetailValueStyle}" Tag="AspTempFilesPath">
+                                            <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
+                                            <TextBlock Text="{Binding AspTempFilesPath}" Style="{StaticResource CellTextStyle}"/>
+                                        </DockPanel>
+
+                                        <TextBlock Grid.Row="2" Text="Customization Path" Style="{StaticResource DetailLabelStyle}"/>
+                                        <DockPanel Grid.Row="2" Grid.Column="1" Style="{StaticResource DetailValueStyle}" Tag="CustomizationPath">
+                                            <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
+                                            <TextBlock Text="{Binding CustomizationPath}" Style="{StaticResource CellTextStyle}"/>
+                                        </DockPanel>
+
+                                        <TextBlock Grid.Row="3" Text="Backup Path" Style="{StaticResource DetailLabelStyle}"/>
+                                        <DockPanel Grid.Row="3" Grid.Column="1" Style="{StaticResource DetailValueStyle}" Tag="BackupPath">
+                                            <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
+                                            <TextBlock Text="{Binding BackupPath}" Style="{StaticResource CellTextStyle}"/>
+                                        </DockPanel>
+
+                                        <TextBlock Grid.Row="4" Text="Snapshot Path" Style="{StaticResource DetailLabelStyle}"/>
+                                        <DockPanel Grid.Row="4" Grid.Column="1" Style="{StaticResource DetailValueStyle}" Tag="SnapshotPath">
+                                            <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
+                                            <TextBlock Text="{Binding SnapshotPath}" Style="{StaticResource CellTextStyle}"/>
+                                        </DockPanel>
+
+                                        <TextBlock Grid.Row="5" Text="Database" Style="{StaticResource DetailLabelStyle}"/>
+                                        <DockPanel Grid.Row="5" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
+                                            <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/database.png"/>
+                                            <TextBlock Text="{Binding Database}" Style="{StaticResource CellTextStyle}"/>
+                                        </DockPanel>
+
+                                        <TextBlock Grid.Row="6" Text="Registry Path" Style="{StaticResource DetailLabelStyle}"/>
+                                        <DockPanel Grid.Row="6" Grid.Column="1" Style="{StaticResource DetailValueStyle}" Tag="RegistryPath">
+                                            <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/registry.png"/>
+                                            <TextBlock Text="{Binding RegistryPath}" Style="{StaticResource CellTextStyle}"/>
+                                        </DockPanel>
                                     </Grid>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Status" Width="70" SortMemberPath="Status">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                                        <Image Grid.Column="1" Source="/AcuCleaner.Shared;component/Images/warning.png" Width="16" Height="16" Margin="2,0,4,0" VerticalAlignment="Center"
-                                               Visibility="{Binding Active, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="Installed On"       Binding="{Binding InstalledOn, StringFormat=\{0:d\}}" Width="90" IsReadOnly="True"/>
-                        <DataGridTemplateColumn Header="Path" Width="160" SortMemberPath="Path">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Path}" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                                        <Image Grid.Column="1" Source="/AcuCleaner.Shared;component/Images/folder.png" Width="16" Height="16" Margin="2,0,4,0" VerticalAlignment="Center"
-                                               Visibility="{Binding Path, Converter={StaticResource StringToVisibilityConverter}}"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="AspTempFiles Path" Width="*" SortMemberPath="AspTempFilesPath">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding AspTempFilesPath}" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                                        <Image Grid.Column="1" Source="/AcuCleaner.Shared;component/Images/folder.png" Width="16" Height="16" Margin="2,0,4,0" VerticalAlignment="Center"
-                                               Visibility="{Binding AspTempFilesPath, Converter={StaticResource StringToVisibilityConverter}}"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Customization Path" Width="*" SortMemberPath="CustomizationPath">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding CustomizationPath}" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                                        <Image Grid.Column="1" Source="/AcuCleaner.Shared;component/Images/folder.png" Width="16" Height="16" Margin="2,0,4,0" VerticalAlignment="Center"
-                                               Visibility="{Binding CustomizationPath, Converter={StaticResource StringToVisibilityConverter}}"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Backup Path" Width="*" SortMemberPath="BackupPath">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding BackupPath}" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                                        <Image Grid.Column="1" Source="/AcuCleaner.Shared;component/Images/folder.png" Width="16" Height="16" Margin="2,0,4,0" VerticalAlignment="Center"
-                                               Visibility="{Binding BackupPath, Converter={StaticResource StringToVisibilityConverter}}"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Snapshot Path" Width="*" SortMemberPath="SnapshotPath">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding SnapshotPath}" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                                        <Image Grid.Column="1" Source="/AcuCleaner.Shared;component/Images/folder.png" Width="16" Height="16" Margin="2,0,4,0" VerticalAlignment="Center"
-                                               Visibility="{Binding SnapshotPath, Converter={StaticResource StringToVisibilityConverter}}"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Database" Width="130" SortMemberPath="Database">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Database}" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                                        <Image Grid.Column="1" Source="/AcuCleaner.Shared;component/Images/database.png" Width="16" Height="16" Margin="2,0,4,0" VerticalAlignment="Center"
-                                               Visibility="{Binding Database, Converter={StaticResource StringToVisibilityConverter}}"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Registry Path" Width="*" SortMemberPath="RegistryPath">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding RegistryPath}" VerticalAlignment="Center" Margin="4,0" TextTrimming="CharacterEllipsis"/>
-                                        <Image Grid.Column="1" Source="/AcuCleaner.Shared;component/Images/registry.png" Width="16" Height="16" Margin="2,0,4,0" VerticalAlignment="Center"
-                                               Visibility="{Binding RegistryPath, Converter={StaticResource StringToVisibilityConverter}}"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                    </DataGrid.Columns>
-                </DataGrid>
-            </GroupBox>
+                                </Border>
+                            </DataTemplate>
+                        </DataGrid.RowDetailsTemplate>
+                    </DataGrid>
+                </Grid>
+            </Border>
 
             <!-- Right panel: Filter + Cleanup -->
-            <Grid Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
+            <ScrollViewer Grid.Column="1" Width="{DynamicResource AcuRightPanelWidth}" VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
+                <StackPanel>
 
-                <!-- Filter GroupBox -->
-                <GroupBox x:Name="groupBoxFilter" Grid.Row="0" Header="Filter" HorizontalAlignment="Stretch" VerticalAlignment="Top">
-                    <StackPanel Margin="4,2,4,4">
-                        <TextBlock Text="Older than:" Margin="0,4,0,2"/>
-                        <DatePicker x:Name="datePicker"
-                                    Margin="0,0,0,6"
-                                    SelectedDateChanged="DatePicker_SelectedDateChanged"/>
-                        <CheckBox x:Name="checkBoxActive"
-                                  Content="Active"
-                                  IsChecked="True" Margin="0,2"
-                                  Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-                        <CheckBox x:Name="checkBoxJunk"
-                                  Content="Inactive"
-                                  IsChecked="True" Margin="0,2"
-                                  Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-                        <CheckBox x:Name="checkBoxIISFiles"
-                                  Content="Files"
-                                  IsChecked="True" Margin="0,2"
-                                  Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-                        <CheckBox x:Name="checkBoxAspTmpFiles"
-                                  Content="Asp Temp Files"
-                                  IsChecked="True" Margin="0,2"
-                                  Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-                        <CheckBox x:Name="checkBoxSnapshots"
-                                  Content="Snapshot files"
-                                  IsChecked="True" Margin="0,2"
-                                  Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-                        <CheckBox x:Name="checkBoxCustomizations"
-                                  Content="Customization files"
-                                  IsChecked="True" Margin="0,2"
-                                  Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-                        <CheckBox x:Name="checkBoxBackups"
-                                  Content="Backup files"
-                                  IsChecked="True" Margin="0,2"
-                                  Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-                        <CheckBox x:Name="checkBoxDatabases"
-                                  Content="Databases"
-                                  IsChecked="True" Margin="0,2"
-                                  Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-                        <CheckBox x:Name="checkBoxRegistry"
-                                  Content="Registry"
-                                  IsChecked="True" Margin="0,2"
-                                  Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-                    </StackPanel>
-                </GroupBox>
+                    <!-- Filter card -->
+                    <Border x:Name="cardFilter" Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Filter" Style="{StaticResource CardTitleStyle}" Margin="{DynamicResource AcuCardTitleMargin}"/>
+                            <TextBlock Text="Older than" Margin="0,0,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            <DatePicker x:Name="datePicker"
+                                        Margin="0,0,0,10"
+                                        SelectedDateChanged="DatePicker_SelectedDateChanged"/>
+							<CheckBox x:Name="checkBoxActive"         Style="{StaticResource OptionStyle}" Content="Active"             IsChecked="True" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+							<CheckBox x:Name="checkBoxJunk"           Style="{StaticResource OptionStyle}" Content="Inactive"           IsChecked="True" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
 
-                <!-- Cleanup GroupBox -->
-                <GroupBox x:Name="groupBoxCleanup" Grid.Row="1" Header="Cleanup" Margin="0,8,0,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                    <Grid Margin="4,2,4,4">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <StackPanel Grid.Row="0">
-                            <CheckBox x:Name="checkBoxCleanupIISApps"         Content="Cleanup IIS apps"            IsChecked="True" Margin="0,2"/>
-                            <CheckBox x:Name="checkBoxCleanupFiles"           Content="Cleanup Files"               IsChecked="True" Margin="0,2"/>
-                            <CheckBox x:Name="checkBoxCleanupAspTemp"         Content="Cleanup Asp Temp files"      IsChecked="True" Margin="0,2"/>
-                            <CheckBox x:Name="checkBoxCleanupSnapshots"       Content="Cleanup Snapshot files"      IsChecked="True" Margin="0,2"/>
-                            <CheckBox x:Name="checkBoxCleanupCustomizations"  Content="Cleanup Customization files" IsChecked="True" Margin="0,2"/>
-                            <CheckBox x:Name="checkBoxCleanupBackups"         Content="Cleanup Backup files"        IsChecked="True" Margin="0,2"/>
-                            <CheckBox x:Name="checkBoxCleanupDatabases"       Content="Cleanup Databases"           IsChecked="True" Margin="0,2"/>
-                            <CheckBox x:Name="checkBoxCleanupRegistry"        Content="Cleanup Registry"            IsChecked="True" Margin="0,2"/>
+							<Expander Header="Advanced filter options" IsExpanded="False">
+                                <StackPanel Margin="0,4,0,0">
+                                <CheckBox x:Name="checkBoxIISFiles"       Style="{StaticResource OptionStyle}" Content="Files"              IsChecked="True" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                                <CheckBox x:Name="checkBoxAspTmpFiles"    Style="{StaticResource OptionStyle}" Content="Asp Temp Files"     IsChecked="True" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                                <CheckBox x:Name="checkBoxSnapshots"      Style="{StaticResource OptionStyle}" Content="Snapshot files"     IsChecked="True" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                                <CheckBox x:Name="checkBoxCustomizations" Style="{StaticResource OptionStyle}" Content="Customization files" IsChecked="True" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                                <CheckBox x:Name="checkBoxBackups"        Style="{StaticResource OptionStyle}" Content="Backup files"       IsChecked="True" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                                <CheckBox x:Name="checkBoxDatabases"      Style="{StaticResource OptionStyle}" Content="Databases"          IsChecked="True" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                                <CheckBox x:Name="checkBoxRegistry"       Style="{StaticResource OptionStyle}" Content="Registry"           IsChecked="True" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                                </StackPanel>
+                            </Expander>
                         </StackPanel>
-                        <StackPanel Grid.Row="1"
-                                    Orientation="Horizontal"
-                                    HorizontalAlignment="Right"
-                                    Margin="0,10,0,0">
-                            <Button x:Name="buttonClean"
-                                    Content="Clean"
-                                    Width="72" Height="23"
-                                    Margin="0,0,6,0"
-                                    Click="ButtonClean_Click" Background="#FF323232"/>
-                            <Button x:Name="buttonCleanAll"
-                                    Content="Clean all"
-                                    Width="72" Height="23"
-                                    Click="ButtonCleanAll_Click" Background="#FF323232"/>
+                    </Border>
+
+                    <!-- Cleanup card -->
+                    <Border x:Name="cardCleanup" Style="{StaticResource CardStyle}" Margin="{DynamicResource AcuStackedCardMargin}">
+                        <StackPanel>
+                            <TextBlock Text="Cleanup" Style="{StaticResource CardTitleStyle}" Margin="{DynamicResource AcuCardTitleMargin}"/>
+                            <Expander Header="Cleanup options" IsExpanded="False">
+                                <StackPanel Margin="0,4,0,0">
+                                <CheckBox x:Name="checkBoxCleanupIISApps"        Style="{StaticResource OptionStyle}" Content="Cleanup IIS apps"            IsChecked="True"/>
+                                <CheckBox x:Name="checkBoxCleanupFiles"          Style="{StaticResource OptionStyle}" Content="Cleanup Files"               IsChecked="True"/>
+                                <CheckBox x:Name="checkBoxCleanupAspTemp"        Style="{StaticResource OptionStyle}" Content="Cleanup Asp Temp files"      IsChecked="True"/>
+                                <CheckBox x:Name="checkBoxCleanupSnapshots"      Style="{StaticResource OptionStyle}" Content="Cleanup Snapshot files"      IsChecked="True"/>
+                                <CheckBox x:Name="checkBoxCleanupCustomizations" Style="{StaticResource OptionStyle}" Content="Cleanup Customization files" IsChecked="True"/>
+                                <CheckBox x:Name="checkBoxCleanupBackups"        Style="{StaticResource OptionStyle}" Content="Cleanup Backup files"        IsChecked="True"/>
+                                <CheckBox x:Name="checkBoxCleanupDatabases"      Style="{StaticResource OptionStyle}" Content="Cleanup Databases"           IsChecked="True"/>
+                                <CheckBox x:Name="checkBoxCleanupRegistry"       Style="{StaticResource OptionStyle}" Content="Cleanup Registry"            IsChecked="True"/>
+                                </StackPanel>
+                            </Expander>
+
+                            <UniformGrid Columns="2" Margin="{DynamicResource AcuButtonsMargin}">
+                                <Button x:Name="buttonClean"
+                                        Content="Clean selected"
+                                        Height="{DynamicResource AcuButtonHeight}"
+                                        Margin="0,0,4,0"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Style="{DynamicResource AcuPrimaryButtonStyle}"
+                                        ToolTip="Clean the selected instances"
+                                        Click="ButtonClean_Click"/>
+                                <Button x:Name="buttonCleanAll"
+                                        Content="Clean all"
+                                        Height="{DynamicResource AcuButtonHeight}"
+                                        Margin="4,0,0,0"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        ToolTip="Clean all listed instances"
+                                        Click="ButtonCleanAll_Click"/>
+                            </UniformGrid>
                         </StackPanel>
-                    </Grid>
-                </GroupBox>
-            </Grid>
+                    </Border>
+
+                </StackPanel>
+            </ScrollViewer>
 
         </Grid>
     </DockPanel>

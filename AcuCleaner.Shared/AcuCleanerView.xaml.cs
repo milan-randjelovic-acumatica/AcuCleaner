@@ -1,10 +1,6 @@
 ﻿using AcuCleaner.Models;
 using AcuCleaner.Services;
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -25,6 +21,9 @@ namespace AcuCleaner.Shared
         private readonly IProgress<string> _progressHandler;
 
         public AcuManager AcuManager { get; private set; }
+
+        /// <summary>The Options menu. It is collapsed until a host adds items and makes it visible.</summary>
+        public MenuItem OptionsMenu => optionsMenuItem;
 
         /// <summary>The host that provides dialogs and window operations. Must be set by the hosting control.</summary>
         public IAcuCleanerHost? Host { get; set; }
@@ -78,6 +77,7 @@ namespace AcuCleaner.Shared
             foreach (var app in _allApps)
                 _apps.Add(app);
 
+            instanceCountLabel.Text = $"{_apps.Count} found";
             _progressHandler.Report($"{_apps.Count} instance(s) loaded.");
         }
 
@@ -147,8 +147,8 @@ namespace AcuCleaner.Shared
                 return;
             }
 
-            groupBoxCleanup.IsEnabled = false;
-            groupBoxFilter.IsEnabled = false;
+            cardCleanup.IsEnabled = false;
+            cardFilter.IsEnabled = false;
             progressBar.Visibility = Visibility.Visible;
             _progressHandler.Report($"Deleting {count} app(s)...");
 
@@ -165,8 +165,8 @@ namespace AcuCleaner.Shared
             finally
             {
                 progressBar.Visibility = Visibility.Collapsed;
-                groupBoxCleanup.IsEnabled = true;
-                groupBoxFilter.IsEnabled = true;
+                cardCleanup.IsEnabled = true;
+                cardFilter.IsEnabled = true;
             }
         }
 
@@ -358,6 +358,21 @@ namespace AcuCleaner.Shared
                     ? binding.Path.Path
                     : null;
 
+            OpenProperty(app, propertyName);
+        }
+
+        // Details values are not grid cells, so they carry the property name in Tag and are opened on double-click.
+        private void DetailValue_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ClickCount != 2 || sender is not FrameworkElement { DataContext: IISApp app } element)
+                return;
+
+            OpenProperty(app, element.Tag as string);
+            e.Handled = true;
+        }
+
+        private void OpenProperty(IISApp app, string? propertyName)
+        {
             switch (propertyName)
             {
                 case nameof(IISApp.InstanceName):
