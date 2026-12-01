@@ -2,7 +2,7 @@
 
 namespace AcuCleaner.Services
 {
-    internal static class Extensions
+    public static class Extensions
     {
         public static IEnumerable<IISApp> ExcludeStandardFolders(this IEnumerable<IISApp> iisApps)
         {

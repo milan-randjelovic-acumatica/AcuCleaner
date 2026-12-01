@@ -5,4 +5,5 @@
   <Project Path="AcuCleanerVSExtension/AcuCleanerVSExtension.csproj" Id="ef794050-de5c-4f12-bd1b-0301ee3350a5">
     <Deploy />
   </Project>
+  <Project Path="UnitTests/UnitTests.csproj" />
 </Solution>
