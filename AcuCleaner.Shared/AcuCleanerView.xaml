@@ -316,7 +316,7 @@
                                         SelectedDateChanged="DatePicker_SelectedDateChanged"/>
 							<CheckBox x:Name="checkBoxActive"         Style="{StaticResource OptionStyle}" Content="Active"             IsChecked="True" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
 							<CheckBox x:Name="checkBoxJunk"           Style="{StaticResource OptionStyle}" Content="Inactive"           IsChecked="True" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-
+                            <Line Margin="0,0,0,10"></Line>
 							<Expander Header="Advanced filter options" IsExpanded="False">
                                 <StackPanel Margin="0,4,0,0">
                                 <CheckBox x:Name="checkBoxIISFiles"       Style="{StaticResource OptionStyle}" Content="Files"              IsChecked="True" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
@@ -347,7 +347,7 @@
                                 <CheckBox x:Name="checkBoxCleanupRegistry"       Style="{StaticResource OptionStyle}" Content="Cleanup Registry"            IsChecked="True"/>
                                 </StackPanel>
                             </Expander>
-
+                            <Line></Line>
                             <UniformGrid Columns="2" Margin="{DynamicResource AcuButtonsMargin}">
                                 <Button x:Name="buttonClean"
                                         Content="Clean selected"
