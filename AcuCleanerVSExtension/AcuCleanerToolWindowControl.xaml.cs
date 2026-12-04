@@ -41,6 +41,8 @@ namespace AcuCleanerVSExtension
             SetBrush("VsMenuBackgroundBrush", EnvironmentColors.CommandBarMenuBackgroundGradientBeginColorKey);
             SetBrush("VsMenuBorderBrush", EnvironmentColors.CommandBarMenuBorderColorKey);
             SetBlendedBrush("VsMenuHoverBrush", 0.16);
+            SetBrush("VsInputBackgroundBrush", EnvironmentColors.ComboBoxBackgroundColorKey);
+            SetBrush("VsInputBorderBrush", EnvironmentColors.ComboBoxBorderColorKey);
 
             SetBrush("CardBackgroundFillColorDefaultBrush", EnvironmentColors.ToolWindowBackgroundColorKey);
             SetBrush("CardStrokeColorDefaultBrush", EnvironmentColors.ToolWindowBorderColorKey);

@@ -19,6 +19,7 @@
         <converters:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibilityConverter"/>
         <converters:VisibilityToBooleanConverter x:Key="VisibilityToBooleanConverter"/>
         <converters:BuildIdMatchConverter x:Key="BuildIdMatchConverter"/>
+        <converters:DownloadButtonStateConverter x:Key="DownloadButtonStateConverter"/>
 
         <Style x:Key="RowExpanderToggleStyle" TargetType="{x:Type ToggleButton}">
             <Setter Property="Focusable" Value="False"/>
@@ -649,24 +650,21 @@
                                                             </DataTemplate.Triggers>
                                                         </DataTemplate>
                                                     </Button.ContentTemplate>
-                                                    <Button.Style>
-                                                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-                                                            <Setter Property="ToolTip" Value="Download this package"/>
-                                                            <Setter Property="IsEnabled" Value="{Binding CanDownload, RelativeSource={RelativeSource AncestorType={x:Type local:AcuCleanerView}}}"/>
-                                                            <Style.Triggers>
-                                                                <DataTrigger Value="True">
-                                                                    <DataTrigger.Binding>
-                                                                        <MultiBinding Converter="{StaticResource BuildIdMatchConverter}">
-                                                                            <Binding Path="Id"/>
-                                                                            <Binding Path="DownloadingBuildId" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuCleanerView}}"/>
-                                                                        </MultiBinding>
-                                                                    </DataTrigger.Binding>
-                                                                    <Setter Property="IsEnabled" Value="True"/>
-                                                                    <Setter Property="ToolTip" Value="Cancel the download"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Button.Style>
+                                                    <!-- No local Style here: a Style with BasedOn="{StaticResource {x:Type Button}}" would not see the host's button style. -->
+                                                    <Button.IsEnabled>
+                                                        <MultiBinding Converter="{StaticResource DownloadButtonStateConverter}">
+                                                            <Binding Path="CanDownload" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuCleanerView}}"/>
+                                                            <Binding Path="Id"/>
+                                                            <Binding Path="DownloadingBuildId" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuCleanerView}}"/>
+                                                        </MultiBinding>
+                                                    </Button.IsEnabled>
+                                                    <Button.ToolTip>
+                                                        <MultiBinding Converter="{StaticResource DownloadButtonStateConverter}" ConverterParameter="ToolTip">
+                                                            <Binding Path="CanDownload" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuCleanerView}}"/>
+                                                            <Binding Path="Id"/>
+                                                            <Binding Path="DownloadingBuildId" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuCleanerView}}"/>
+                                                        </MultiBinding>
+                                                    </Button.ToolTip>
                                                 </Button>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
