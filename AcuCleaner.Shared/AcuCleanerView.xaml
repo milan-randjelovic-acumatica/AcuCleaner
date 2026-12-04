@@ -462,7 +462,7 @@
 
                 </Grid>
             </TabItem>
-            <TabItem Header="Azure DevOps">
+            <TabItem Visibility="Hidden" Header="Azure DevOps">
 
                 <Grid Margin="{DynamicResource AcuContentMargin}">
                     <!-- Packages card -->
