@@ -123,7 +123,7 @@ namespace AcuCleaner.Services.Database
             return result;
         }
 
-        public void Cleanup(CleanupParameters cleanupParameters)
+        public void Cleanup(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default)
         {
             if (!cleanupParameters.CleanupDatabases)
             {
@@ -133,6 +133,7 @@ namespace AcuCleaner.Services.Database
             int i = 1;
             foreach (var iisApp in cleanupParameters.Apps)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!string.IsNullOrEmpty(iisApp.DatabaseName))
                 {
                     _progressHandler?.Report($"Deleting SQL database {i++}/{cleanupParameters.Apps.Count()}: {iisApp.DatabaseName}");

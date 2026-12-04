@@ -102,17 +102,19 @@ namespace AcuCleaner.Services.IIS
             return GetAllApps();
         }
 
-        public void Cleanup(CleanupParameters cleanupParameters)
+        public void Cleanup(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default)
         {
             if (!cleanupParameters.CleanupIISApps)
                 return;
 
+            cancellationToken.ThrowIfCancellationRequested();
             Stop();
 
             using (ServerManager serverManager = new ServerManager())
             {
                 foreach (var site in serverManager.Sites)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var appsToRemove = FindAppsToRemove(site, cleanupParameters.Apps);
                     int i = 1;
                     foreach (var app in appsToRemove)

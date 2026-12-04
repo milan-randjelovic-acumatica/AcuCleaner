@@ -1,4 +1,5 @@
 ﻿using AcuCleaner.Models;
+using AcuCleaner.Services.Azure;
 using AcuCleaner.Services.Database;
 using AcuCleaner.Services.FileSystem;
 using AcuCleaner.Services.IIS;
@@ -8,7 +9,7 @@ namespace AcuCleaner.Services
 {
     public class AcuManager : IAppsCollection
     {
-        private IEnumerable<ICleanupService> _utilityServices { get; set; }
+        private IEnumerable<ICleanupService> _cleanupServices { get; set; }
         private IEnumerable<IISApp> _apps = new List<IISApp>();
         public CleanupParameters CleanupParameters { get; set; } = new CleanupParameters();
         public FilterParameters FilterParameters { get; set; } = new FilterParameters();
@@ -17,6 +18,8 @@ namespace AcuCleaner.Services
         public DatabaseManager DatabaseManager { get; private set; }
         public FileSystemManager FileSystemManager { get; private set; }
         public RegistryManager RegistryManager { get; private set; }
+        public AzureDevOpsManager AzureDevOpsManager { get; private set; }
+        public AzureDevOpsParameters AzureDevOpsParameters { get; set; } = new AzureDevOpsParameters();
 
         public AcuManager(IProgress<string> progressHandler)
         {
@@ -24,12 +27,13 @@ namespace AcuCleaner.Services
             DatabaseManager = new DatabaseManager(progressHandler);
             FileSystemManager = new FileSystemManager(progressHandler);
             RegistryManager = new RegistryManager(progressHandler);
-            _utilityServices = new List<ICleanupService>()
+            AzureDevOpsManager = new AzureDevOpsManager(progressHandler);
+            _cleanupServices = new List<ICleanupService>()
             {
                 IISManager,
                 FileSystemManager,
                 DatabaseManager,
-                RegistryManager
+                RegistryManager,
             };
 
             WebConfigManager = new WebConfigManager(progressHandler);
@@ -39,9 +43,9 @@ namespace AcuCleaner.Services
         {
             _apps = new List<IISApp>();
 
-            foreach (var utilityService in _utilityServices)
+            foreach (var cleanupService in _cleanupServices)
             {
-                var appsForCleanup = utilityService?.GetAppsForCleanup(CleanupParameters) ?? Enumerable.Empty<IISApp>();
+                var appsForCleanup = cleanupService?.GetAppsForCleanup(CleanupParameters) ?? Enumerable.Empty<IISApp>();
                 if (appsForCleanup.Any())
                 {
                     CleanupParameters.Apps = CleanupParameters.Apps
@@ -104,18 +108,24 @@ namespace AcuCleaner.Services
             return _apps.ToList();
         }
 
-        public void Cleanup()
+        public void Cleanup(CancellationToken cancellationToken = default)
         {
-            var iisService = _utilityServices.OfType<IISManager>().FirstOrDefault();
+            var iisService = _cleanupServices.OfType<IISManager>().FirstOrDefault();
 
             iisService?.Stop();
 
-            foreach (var utilityService in _utilityServices)
+            try
             {
-                utilityService?.Cleanup(CleanupParameters);
+                foreach (var cleanupService in _cleanupServices)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    cleanupService?.Cleanup(CleanupParameters, cancellationToken);
+                }
             }
-
-            iisService?.Start();
+            finally
+            {
+                iisService?.Start();
+            }
         }
     }
 }

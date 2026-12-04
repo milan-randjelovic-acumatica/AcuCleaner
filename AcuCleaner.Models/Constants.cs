@@ -9,6 +9,16 @@
         public const string Sites = "Sites";
         public const string WebConfig = "Web.config";
 
+        #region Azure DevOps Constants
+
+        public const string OrganizationUrl = "https://dev.azure.com/cegid";
+        public const string AzureDevOpsScope = "499b84ac-1321-427f-aa17-267ca6975798/.default";
+        public const string ProjectName = "XRP Flex";
+        public const int FlexPackagingDefinitionId = 535;
+        public const string BranchName = "refs/heads/majors/26.1";
+        public const int Limit = 10;
+        #endregion
+
         public static readonly List<string> ConnectionStrings = new List<string>()
         {
             @"Server=(localdb)\MSSQLLocalDB;Integrated Security=true;TrustServerCertificate=True;",

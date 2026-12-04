@@ -1,6 +1,8 @@
 ﻿using AcuCleaner.Models;
 using AcuCleaner.Services;
+using Microsoft.TeamFoundation.Build.WebApi;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -17,10 +19,40 @@ namespace AcuCleaner.Shared
         private static AcuCleanerView? _instance;
 
         private readonly ObservableCollection<IISApp> _apps = new ObservableCollection<IISApp>();
+        private readonly ObservableCollection<Build> _packages = new ObservableCollection<Build>();
         private List<IISApp> _allApps = new List<IISApp>();
+        private List<Build> _allPackages = new List<Build>();
+        private readonly SemaphoreSlim _appRefreshLock = new SemaphoreSlim(1, 1);
+        private int _pendingAppRefreshes;
+        private bool _branchesLoaded;
+        private bool _branchesLoading;
+        private bool _updatingBranches;
+        private string _packagesBranch = string.Empty;
         private readonly IProgress<string> _progressHandler;
 
         public AcuManager AcuManager { get; private set; }
+
+        public static readonly DependencyProperty CanDownloadProperty =
+            DependencyProperty.Register(nameof(CanDownload), typeof(bool), typeof(AcuCleanerView), new PropertyMetadata(true));
+
+        /// <summary>False while a package download is running; the Download buttons are bound to it.</summary>
+        public bool CanDownload
+        {
+            get => (bool)GetValue(CanDownloadProperty);
+            private set => SetValue(CanDownloadProperty, value);
+        }
+
+        public static readonly DependencyProperty DownloadingBuildIdProperty =
+            DependencyProperty.Register(nameof(DownloadingBuildId), typeof(int?), typeof(AcuCleanerView), new PropertyMetadata(null));
+
+        /// <summary>Id of the build whose package is being downloaded, or null when no download is running.</summary>
+        public int? DownloadingBuildId
+        {
+            get => (int?)GetValue(DownloadingBuildIdProperty);
+            private set => SetValue(DownloadingBuildIdProperty, value);
+        }
+
+        private CancellationTokenSource? _downloadCts;
 
         /// <summary>The Options menu. It is collapsed until a host adds items and makes it visible.</summary>
         public MenuItem OptionsMenu => optionsMenuItem;
@@ -34,6 +66,7 @@ namespace AcuCleaner.Shared
 
             _instance = this;
             dataGrid.ItemsSource = _apps;
+            azureDevOpsItemsGrid.ItemsSource = _packages;
 
             _progressHandler = new Progress<string>(message =>
                 Dispatcher.Invoke(() => statusLabel.Text = message));
@@ -50,43 +83,193 @@ namespace AcuCleaner.Shared
             _instance.AcuManager.IISManager.Start();
         }
 
-        private void UserControl_Loaded(object sender, RoutedEventArgs e)
+        private async void UserControl_Loaded(object sender, RoutedEventArgs e)
         {
-            progressBar.Visibility = Visibility.Collapsed;
+            textBoxOrganizationUrl.Text = Constants.OrganizationUrl;
+            textBoxProjectName.Text = Constants.ProjectName;
+            comboBoxBranchName.Text = TrimBranchPrefix(Constants.BranchName);
+            _packagesBranch = AddBranchPrefix(comboBoxBranchName.Text);
+            textBoxFlexPackagingDefinitionId.Text = Constants.FlexPackagingDefinitionId.ToString();
+            textBoxOutputFilePath.Text = Directory.GetCurrentDirectory();
+
             _progressHandler.Report("Ready");
+
             datePicker.SelectedDate = DateTime.Today;
-            RefreshAppList();
         }
 
-        private void RefreshAppList()
+        private async Task RefreshAppList()
         {
             // Skip if controls haven't been fully initialized yet
             if (!IsLoaded)
                 return;
 
-            SetParameters();
+            instancesProgressBar.Visibility = Visibility.Visible;
+            _pendingAppRefreshes++;
 
-            _allApps = AcuManager
-                .GetAllInstances()
-                .Filter()
-                .OrderBy(x => x.InstanceName)
-                .AddRowNumbers()
-                .ToList();
+            // AcuManager keeps its working state between calls, so refreshes run one at a time.
+            await _appRefreshLock.WaitAsync();
+            try
+            {
+                SetParameters();
 
-            _apps.Clear();
-            foreach (var app in _allApps)
-                _apps.Add(app);
+                _allApps = await Task.Run(() => AcuManager
+                    .GetAllInstances()
+                    .Filter()
+                    .OrderBy(x => x.InstanceName)
+                    .AddRowNumbers()
+                    .ToList());
 
-            instanceCountLabel.Text = $"{_apps.Count} found";
-            _progressHandler.Report($"{_apps.Count} instance(s) loaded.");
+                instancesPager.SetTotalCount(_allApps.Count);
+                ShowAppsPage();
+
+                instanceCountLabel.Text = $"{_allApps.Count} found";
+                _progressHandler.Report($"{_allApps.Count} instance(s) loaded.");
+            }
+            catch (Exception ex)
+            {
+                _progressHandler.Report($"Error: {ex.Message}");
+            }
+            finally
+            {
+                _appRefreshLock.Release();
+                if (--_pendingAppRefreshes == 0)
+                    instancesProgressBar.Visibility = Visibility.Collapsed;
+            }
         }
 
-        private void FilterSelectedApps()
+        private void ShowAppsPage()
+        {
+            _apps.Clear();
+            foreach (var app in _allApps.Skip(instancesPager.Skip).Take(instancesPager.PageSize))
+                _apps.Add(app);
+        }
+
+        private void ShowPackagesPage()
+        {
+            _packages.Clear();
+            foreach (var build in _allPackages.Skip(packagesPager.Skip).Take(packagesPager.PageSize))
+                _packages.Add(build);
+        }
+
+        private const string BranchPrefix = "refs/heads/";
+
+        private static string TrimBranchPrefix(string branch)
+            => branch.StartsWith(BranchPrefix, StringComparison.OrdinalIgnoreCase) ? branch.Substring(BranchPrefix.Length) : branch;
+
+        private static string AddBranchPrefix(string branch)
+        {
+            branch = branch.Trim();
+            return branch.Length == 0 || branch.StartsWith("refs/", StringComparison.OrdinalIgnoreCase) ? branch : BranchPrefix + branch;
+        }
+
+        private void ComboBoxBranchName_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_updatingBranches || e.AddedItems.Count == 0)
+                return;
+
+            // The combo box text is updated after SelectionChanged, so defer reading it.
+            Dispatcher.InvokeAsync(RefreshPackagesOnBranchChangeAsync, System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        private async void ComboBoxBranchName_CommitEdit(object sender, RoutedEventArgs e)
+            => await RefreshPackagesOnBranchChangeAsync();
+
+        private async Task RefreshPackagesOnBranchChangeAsync()
+        {
+            if (!IsLoaded || _updatingBranches || AddBranchPrefix(comboBoxBranchName.Text) == _packagesBranch)
+                return;
+
+            await RefreshPackagesList();
+        }
+
+        private async void ComboBoxBranchName_DropDownOpened(object sender, EventArgs e)
+        {
+            if (!_branchesLoaded)
+                await RefreshBranchesAsync();
+        }
+
+        private async void ButtonRefreshBranches_Click(object sender, RoutedEventArgs e)
+            => await RefreshBranchesAsync();
+
+        private async Task RefreshBranchesAsync()
+        {
+            if (!IsLoaded || _branchesLoading)
+                return;
+
+            _branchesLoading = true;
+            branchesProgressBar.Visibility = Visibility.Visible;
+            try
+            {
+                SetAzureDevOpsParameters();
+
+                var branches = await AcuManager.AzureDevOpsManager.GetBranchesAsync(AcuManager.AzureDevOpsParameters);
+
+                // Replacing the items must not wipe the branch the user already typed or picked.
+                var current = comboBoxBranchName.Text;
+                _updatingBranches = true;
+                try
+                {
+                    comboBoxBranchName.ItemsSource = branches.Select(TrimBranchPrefix).ToList();
+                    comboBoxBranchName.Text = current;
+                }
+                finally
+                {
+                    _updatingBranches = false;
+                }
+
+                _branchesLoaded = true;
+                _progressHandler.Report($"{branches.Count} branch(es) loaded.");
+            }
+            catch (Exception ex)
+            {
+                statusLabel.Text = $"Error: {ex.Message}";
+            }
+            finally
+            {
+                _branchesLoading = false;
+                branchesProgressBar.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private async Task RefreshPackagesList()
+        {
+            if (!IsLoaded)
+                return;
+
+            SetParameters();
+            _packagesBranch = AcuManager.AzureDevOpsParameters.BranchName;
+
+            packagesProgressBar.Visibility = Visibility.Visible;
+            try
+            {
+                var builds = await AcuManager.AzureDevOpsManager.GetBuildsAsync(AcuManager.AzureDevOpsParameters);
+
+                _allPackages = builds.ToList();
+                packagesPager.SetTotalCount(_allPackages.Count);
+                ShowPackagesPage();
+            }
+            catch (Exception ex)
+            {
+                statusLabel.Text = $"Error: {ex.Message}";
+                return;
+            }
+            finally
+            {
+                packagesProgressBar.Visibility = Visibility.Collapsed;
+            }
+
+            packagesCountLabel.Text = $"{_allPackages.Count} found";
+            _progressHandler.Report($"{_allPackages.Count} packages(s) loaded.");
+        }
+
+        // "Clean all" must cover every page, while the grid only holds the current one.
+        private void FilterSelectedApps(bool allPages = false)
         {
             SetParameters();
 
-            foreach (var selectedItem in dataGrid.SelectedItems.OfType<IISApp>())
-                (AcuManager.CleanupParameters.Apps as List<IISApp>)?.Add(selectedItem);
+            var apps = allPages ? _allApps : dataGrid.SelectedItems.OfType<IISApp>().ToList();
+            foreach (var app in apps)
+                (AcuManager.CleanupParameters.Apps as List<IISApp>)?.Add(app);
         }
 
         private void SetFilterParameters()
@@ -121,18 +304,36 @@ namespace AcuCleaner.Shared
             };
         }
 
+        private void SetAzureDevOpsParameters()
+        {
+            AcuManager.AzureDevOpsParameters = new AzureDevOpsParameters
+            {
+                OrganizationUrl = textBoxOrganizationUrl.Text,
+                AzureDevOpsScope = Constants.AzureDevOpsScope,
+                ProjectName = textBoxProjectName.Text,
+                BranchName = AddBranchPrefix(comboBoxBranchName.Text),
+                ArtifactName = textBoxArtifactName.Text,
+                OutputFilePath = textBoxOutputFilePath.Text,
+                FlexPackagingDefinitionId = int.TryParse(textBoxFlexPackagingDefinitionId.Text, out int definitionId) ? definitionId : 0,
+            };
+        }
+
         private void SetParameters()
         {
             SetFilterParameters();
             SetCleanupParameters();
+            SetAzureDevOpsParameters();
         }
 
         private bool Confirm(string message, string title)
             => Host?.Confirm(message, title) == true;
 
-        private async Task DeleteSelectedAppsAsync()
+        private async Task DeleteSelectedAppsAsync(bool allPages = false)
         {
-            FilterSelectedApps();
+            if (_cleanCts != null)
+                return;
+
+            FilterSelectedApps(allPages);
 
             if (!AcuManager.CleanupParameters.Apps.Any())
             {
@@ -147,36 +348,61 @@ namespace AcuCleaner.Shared
                 return;
             }
 
-            cardCleanup.IsEnabled = false;
+            // The running button turns into Cancel; everything else is locked until the cleanup ends.
+            var runningButton = allPages ? buttonCleanAll : buttonClean;
+            var otherButton = allPages ? buttonClean : buttonCleanAll;
+            var runningText = allPages ? cleanAllText : cleanText;
+            var originalText = runningText.Text;
+            var indicator = allPages ? cleanAllIndicator : cleanIndicator;
+
+            otherButton.IsEnabled = false;
+            expanderCleanupOptions.IsEnabled = false;
             cardFilter.IsEnabled = false;
-            progressBar.Visibility = Visibility.Visible;
+            runningText.Text = "Cancel";
+            runningButton.ToolTip = "Cancel the cleanup";
+            indicator.Visibility = Visibility.Visible;
             _progressHandler.Report($"Deleting {count} app(s)...");
 
-            try
+            var originalToolTip = allPages ? "Clean all listed instances" : "Clean the selected instances";
+
+            using (var cts = new CancellationTokenSource())
             {
-                await Task.Run(() => AcuManager.Cleanup());
-                _progressHandler.Report($"Deleted {count} app(s).");
-                RefreshAppList();
-            }
-            catch (Exception ex)
-            {
-                _progressHandler.Report($"Delete failed: {ex.Message}");
-            }
-            finally
-            {
-                progressBar.Visibility = Visibility.Collapsed;
-                cardCleanup.IsEnabled = true;
-                cardFilter.IsEnabled = true;
+                _cleanCts = cts;
+                try
+                {
+                    await Task.Run(() => AcuManager.Cleanup(cts.Token));
+                    _progressHandler.Report($"Deleted {count} app(s).");
+                    await RefreshAppList();
+                }
+                catch (OperationCanceledException)
+                {
+                    await RefreshAppList();
+                    _progressHandler.Report("Cleanup canceled.");
+                }
+                catch (Exception ex)
+                {
+                    _progressHandler.Report($"Delete failed: {ex.Message}");
+                }
+                finally
+                {
+                    _cleanCts = null;
+                    indicator.Visibility = Visibility.Collapsed;
+                    runningText.Text = originalText;
+                    runningButton.ToolTip = originalToolTip;
+                    otherButton.IsEnabled = true;
+                    expanderCleanupOptions.IsEnabled = true;
+                    cardFilter.IsEnabled = true;
+                }
             }
         }
 
         /// <summary>Handles the AcuCleaner keyboard shortcuts; hosts can forward key events that bypass the view.</summary>
-        public void HandleKeyDown(object sender, KeyEventArgs e)
+        public async void HandleKeyDown(object sender, KeyEventArgs e)
         {
             bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;
 
             if (e.Key == Key.F5)
-                RefreshAppList();
+                await RefreshAppList();
             else if (e.Key == Key.F1)
                 ShowAbout();
             else if (ctrl && e.Key == Key.R)
@@ -195,25 +421,81 @@ namespace AcuCleaner.Shared
             e.Handled = true;
         }
 
-        private void Filter_Changed(object sender, RoutedEventArgs e) => RefreshAppList();
+        private async void Filter_Changed(object sender, RoutedEventArgs e) => await RefreshAppList();
 
-        private void DatePicker_SelectedDateChanged(object? sender,
-            SelectionChangedEventArgs e) => RefreshAppList();
+        private async void DatePicker_SelectedDateChanged(object? sender, SelectionChangedEventArgs e) => await RefreshAppList();
+
+        private CancellationTokenSource? _cleanCts;
 
         private async void ButtonClean_Click(object sender, RoutedEventArgs e)
         {
-            await DeleteSelectedAppsAsync();
+            if (_cleanCts != null)
+                _cleanCts.Cancel();
+            else
+                await DeleteSelectedAppsAsync();
         }
 
         private async void ButtonCleanAll_Click(object sender, RoutedEventArgs e)
         {
-            dataGrid.SelectAll();
-            await DeleteSelectedAppsAsync();
+            if (_cleanCts != null)
+                _cleanCts.Cancel();
+            else
+                await DeleteSelectedAppsAsync(allPages: true);
         }
 
-        private void RefreshMenuItem_Click(object sender, RoutedEventArgs e)
+        // The row number is the position in the grid, including the offset of the current page.
+        private void DataGrid_LoadingRow(object? sender, DataGridRowEventArgs e)
+            => e.Row.Tag = instancesPager.Skip + e.Row.GetIndex() + 1;
+
+        private void AzureDevOpsItemsGrid_LoadingRow(object? sender, DataGridRowEventArgs e)
+            => e.Row.Tag = packagesPager.Skip + e.Row.GetIndex() + 1;
+
+        private void InstancesPager_PageChanged(object? sender, EventArgs e) => ShowAppsPage();
+
+        private void PackagesPager_PageChanged(object? sender, EventArgs e) => ShowPackagesPage();
+
+        private async void ButtonDownload_Click(object sender, RoutedEventArgs e)
         {
-            RefreshAppList();
+            if (((FrameworkElement)sender).DataContext is not Build build)
+                return;
+
+            // The button of the downloading row acts as Cancel.
+            if (!CanDownload)
+            {
+                if (DownloadingBuildId == build.Id)
+                    _downloadCts?.Cancel();
+                return;
+            }
+
+            // Disables the other Download buttons until the current download finishes.
+            CanDownload = false;
+            DownloadingBuildId = build.Id;
+            _progressHandler.Report($"Downloading package {build.BuildNumber}...");
+
+            using (var cts = new CancellationTokenSource())
+            {
+                _downloadCts = cts;
+                try
+                {
+                    await AcuManager.AzureDevOpsManager.DownloadPackageAsync(AcuManager.AzureDevOpsParameters, build, cts.Token);
+                }
+                finally
+                {
+                    _downloadCts = null;
+                    DownloadingBuildId = null;
+                    CanDownload = true;
+                }
+            }
+        }
+
+        private async void ButtonRefreshInstances_Click(object sender, RoutedEventArgs e)
+        {
+            await RefreshAppList();
+        }
+
+        private async void ButtonRefreshPackages_Click(object sender, RoutedEventArgs e)
+        {
+            await RefreshPackagesList();
         }
 
         private void ExitMenuItem_Click(object sender, RoutedEventArgs e)
@@ -423,6 +705,30 @@ namespace AcuCleaner.Shared
             var version = System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location).FileVersion;
 
             Host?.ShowMessage($"AcuCleaner\nFile version: {version}", "About");
+        }
+
+        private async void TabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // SelectionChanged bubbles up from selectors inside the tabs (DataGrid, ComboBox, ...); only react to tab changes.
+            if (!ReferenceEquals(e.OriginalSource, sender))
+                return;
+
+            if (sender is TabControl tabControl)
+            {
+                var selectedTab = tabControl.SelectedItem as TabItem;
+
+                // Switching tabs only loads a grid that is still empty; the Refresh buttons reload it explicitly.
+                if (selectedTab?.Header?.ToString() == "Cleaner")
+                {
+                    if (_allApps.Count == 0)
+                        await RefreshAppList();
+                }
+                else if (selectedTab?.Header?.ToString() == "Azure DevOps")
+                {
+                    if (_allPackages.Count == 0)
+                        await RefreshPackagesList();
+                }
+            }
         }
     }
 }

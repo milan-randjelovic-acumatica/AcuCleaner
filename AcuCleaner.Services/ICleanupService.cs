@@ -6,6 +6,6 @@ namespace AcuCleaner.Services
     {
         IEnumerable<IISApp> GetAllApps();
         IEnumerable<IISApp> GetAppsForCleanup(CleanupParameters cleanupParameters);
-        void Cleanup(CleanupParameters cleanupParameters);
+        void Cleanup(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default);
     }
 }

@@ -150,39 +150,40 @@ namespace AcuCleaner.Services.FileSystem
             }
         }
 
-        public void Cleanup(CleanupParameters cleanupParameters)
+        public void Cleanup(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default)
         {
             if (cleanupParameters.CleanupFiles)
             {
-                CleanupAppFolders(cleanupParameters);
+                CleanupAppFolders(cleanupParameters, cancellationToken);
             }
 
             if (cleanupParameters.CleanupAspTemp)
             {
-                CleanupAspTempFolders(cleanupParameters);
+                CleanupAspTempFolders(cleanupParameters, cancellationToken);
             }
 
             if (cleanupParameters.CleanupSnapshots)
             {
-                CleanupSnapshotFolders(cleanupParameters);
+                CleanupSnapshotFolders(cleanupParameters, cancellationToken);
             }
 
             if (cleanupParameters.CleanupCustomizations)
             {
-                CleanupCustomizationFolders(cleanupParameters);
+                CleanupCustomizationFolders(cleanupParameters, cancellationToken);
             }
 
             if (cleanupParameters.CleanupBackups)
             {
-                CleanupBackupFolders(cleanupParameters);
+                CleanupBackupFolders(cleanupParameters, cancellationToken);
             }
         }
 
-        public void CleanupAppFolders(CleanupParameters cleanupParameters)
+        public void CleanupAppFolders(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default)
         {
             int i = 1;
             foreach (var app in cleanupParameters.Apps)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!string.IsNullOrEmpty(app.Path) && Directory.Exists(app.Path))
                 {
                     _progressHandler?.Report($"Cleaning folders {i++}/{cleanupParameters.Apps.Count()}: {app.Path}");
@@ -193,11 +194,12 @@ namespace AcuCleaner.Services.FileSystem
             }
         }
 
-        public void CleanupAspTempFolders(CleanupParameters cleanupParameters)
+        public void CleanupAspTempFolders(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default)
         {
             int i = 1;
             foreach (var app in cleanupParameters.Apps)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!string.IsNullOrEmpty(app.AspTempFilesPath) && Directory.Exists(app.AspTempFilesPath))
                 {
                     _progressHandler?.Report($"Deleting ASP temp files: {i++}/{cleanupParameters.Apps.Count()} {app.AspTempFilesPath}");
@@ -208,11 +210,12 @@ namespace AcuCleaner.Services.FileSystem
             }
         }
 
-        public void CleanupSnapshotFolders(CleanupParameters cleanupParameters)
+        public void CleanupSnapshotFolders(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default)
         {
             int i = 1;
             foreach (var app in cleanupParameters.Apps)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!string.IsNullOrEmpty(app.SnapshotPath) && Directory.Exists(app.SnapshotPath))
                 {
                     _progressHandler?.Report($"Deleting snapshot files: {i++}/{cleanupParameters.Apps.Count()} {app.SnapshotPath}");
@@ -223,11 +226,12 @@ namespace AcuCleaner.Services.FileSystem
             }
         }
 
-        public void CleanupCustomizationFolders(CleanupParameters cleanupParameters)
+        public void CleanupCustomizationFolders(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default)
         {
             int i = 1;
             foreach (var app in cleanupParameters.Apps)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!string.IsNullOrEmpty(app.CustomizationPath) && Directory.Exists(app.CustomizationPath))
                 {
                     _progressHandler?.Report($"Deleting customization files: {i++}/{cleanupParameters.Apps.Count()} {app.CustomizationPath}");
@@ -238,11 +242,12 @@ namespace AcuCleaner.Services.FileSystem
             }
         }
 
-        public void CleanupBackupFolders(CleanupParameters cleanupParameters)
+        public void CleanupBackupFolders(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default)
         {
             int i = 1;
             foreach (var app in cleanupParameters.Apps)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!string.IsNullOrEmpty(app.BackupPath) && Directory.Exists(app.BackupPath))
                 {
                     _progressHandler?.Report($"Deleting backup files: {i++}/{cleanupParameters.Apps.Count()} {app.BackupPath}");

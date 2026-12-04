@@ -13,6 +13,8 @@
 	<Resource Include="Images\folder.png" />
 	<Resource Include="Images\instance.png" />
 	<Resource Include="Images\registry.png" />
+	<Resource Include="Images\refresh.png" />
+	<Resource Include="Images\download.png" />
 	<Resource Include="Images\warning.png" />
   </ItemGroup>
 

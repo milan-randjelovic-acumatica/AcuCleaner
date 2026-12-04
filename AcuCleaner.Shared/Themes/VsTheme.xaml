@@ -247,6 +247,7 @@
         <Setter Property="VerticalGridLinesBrush" Value="{DynamicResource VsBorderBrush}"/>
     </Style>
     <Style TargetType="{x:Type DataGridRow}"/>
+    <Style TargetType="{x:Type DataGridCell}"/>
     <Style TargetType="{x:Type DataGridColumnHeader}">
         <Setter Property="Background" Value="{DynamicResource VsBackgroundBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource VsForegroundBrush}"/>

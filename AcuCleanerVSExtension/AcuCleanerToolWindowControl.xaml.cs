@@ -45,6 +45,7 @@ namespace AcuCleanerVSExtension
             SetBrush("CardBackgroundFillColorDefaultBrush", EnvironmentColors.ToolWindowBackgroundColorKey);
             SetBrush("CardStrokeColorDefaultBrush", EnvironmentColors.ToolWindowBorderColorKey);
             SetBrush("TextFillColorSecondaryBrush", EnvironmentColors.SystemGrayTextColorKey);
+            Resources["TextFillColorPrimaryBrush"] = Resources["VsForegroundBrush"];
             Resources["SystemFillColorCautionBrush"] = new SolidColorBrush(Colors.Orange);
 
             SetBrush(SystemColors.MenuBrushKey, EnvironmentColors.CommandBarMenuBackgroundGradientBeginColorKey);

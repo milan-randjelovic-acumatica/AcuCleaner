@@ -72,6 +72,6 @@ namespace UnitTests
             return _appsForCleanup;
         }
 
-        public void Cleanup(CleanupParameters cleanupParameters) => CleanupCalls.Add(cleanupParameters);
+        public void Cleanup(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default) => CleanupCalls.Add(cleanupParameters);
     }
 }

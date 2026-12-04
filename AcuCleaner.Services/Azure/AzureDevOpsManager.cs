@@ -1,0 +1,193 @@
+﻿using AcuCleaner.Models;
+using Azure.Core;
+using Azure.Identity;
+using Microsoft.TeamFoundation.Build.WebApi;
+using Microsoft.TeamFoundation.SourceControl.WebApi;
+using Microsoft.VisualStudio.Services.Client;
+using Microsoft.VisualStudio.Services.WebApi;
+using System.Net.Http;
+using System.Net.Http.Headers;
+
+
+namespace AcuCleaner.Services.Azure
+{
+    public class AzureDevOpsManager
+    {
+        private readonly IProgress<string>? _progressHandler;
+        private DefaultAzureCredential? defaultAzureCredential;
+
+        public AzureDevOpsManager(IProgress<string> progressHandler)
+        {
+            _progressHandler = progressHandler;
+        }
+
+        private async Task<AccessToken> GetAccessToken(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
+        {
+            if (defaultAzureCredential == null)
+            {
+                defaultAzureCredential = new DefaultAzureCredential();
+            }
+
+            var result = await defaultAzureCredential.GetTokenAsync(new TokenRequestContext(new[] { parameters.AzureDevOpsScope }), cancellationToken);
+
+            return result;
+        }
+
+        private Task<BuildHttpClient> GetHttpClientAsync(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
+            => GetClientAsync<BuildHttpClient>(parameters, cancellationToken);
+
+        private async Task<T> GetClientAsync<T>(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
+            where T : IVssHttpClient
+        {
+            T result;
+
+            try
+            {
+                var token = await GetAccessToken(parameters, cancellationToken);
+
+                var connection = new VssConnection(
+                  new Uri(parameters.OrganizationUrl),
+                  new VssAadCredential(new VssAadToken("Bearer", token.Token)),
+                  new VssClientHttpRequestSettings()
+                  {
+                      SendTimeout = TimeSpan.FromMinutes(30),
+                  });
+
+                result = connection.GetClient<T>();
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                _progressHandler?.Report($"Failed to create http client: {ex.Message}");
+                throw;
+            }
+
+            return result;
+        }
+
+        public async Task<List<Build>> GetBuildsAsync(AzureDevOpsParameters parameters)
+        {
+            var buildClient = await GetHttpClientAsync(parameters);
+
+            var builds = await buildClient.GetBuildsAsync(parameters.ProjectName,
+                definitions: new List<int> { parameters.FlexPackagingDefinitionId },
+                branchName: parameters.BranchName);
+
+            return builds;
+        }
+
+        /// <summary>
+        /// Lists all branches of the repository used by the packaging build definition.
+        /// </summary>
+        public async Task<List<string>> GetBranchesAsync(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var buildClient = await GetHttpClientAsync(parameters, cancellationToken);
+                var gitClient = await GetClientAsync<GitHttpClient>(parameters, cancellationToken);
+
+                var definition = await buildClient.GetDefinitionAsync(parameters.ProjectName, parameters.FlexPackagingDefinitionId, cancellationToken: cancellationToken);
+                if (!Guid.TryParse(definition?.Repository?.Id, out var repositoryId))
+                {
+                    throw new InvalidOperationException("The build definition is not linked to an Azure Repos Git repository.");
+                }
+
+                var refs = await gitClient.GetRefsAsync(repositoryId, filter: "heads/", cancellationToken: cancellationToken);
+
+                return refs
+                    .Select(r => r.Name)
+                    .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                _progressHandler?.Report($"Failed to list branches: {ex.Message}");
+                throw;
+            }
+        }
+
+        public async Task DownloadPackageAsync(AzureDevOpsParameters parameters, Build build, CancellationToken cancellationToken = default)
+        {
+            string? outputFilePath = null;
+
+            try
+            {
+                var token = await GetAccessToken(parameters, cancellationToken);
+                var buildClient = await GetHttpClientAsync(parameters, cancellationToken);
+
+                // GetArtifactContentZipAsync answers with a 302 redirect that the VSS client reports as an error,
+                // so download from the artifact's DownloadUrl with a regular HttpClient (which follows redirects).
+                var artifact = await buildClient.GetArtifactAsync(parameters.ProjectName, build.Id, parameters.ArtifactName, cancellationToken: cancellationToken);
+                var downloadUrl = artifact?.Resource?.DownloadUrl;
+                if (string.IsNullOrEmpty(downloadUrl))
+                {
+                    throw new InvalidOperationException($"Artifact '{parameters.ArtifactName}' has no download URL.");
+                }
+
+                outputFilePath = ResolveOutputFilePath(parameters);
+
+                using (var httpClient = new HttpClient())
+                using (var request = new HttpRequestMessage(HttpMethod.Get, downloadUrl))
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+
+                    using (var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+                    {
+                        response.EnsureSuccessStatusCode();
+
+                        using (var artifactStream = await response.Content.ReadAsStreamAsync())
+                        using (var fileStream = new FileStream(outputFilePath, FileMode.Create, FileAccess.Write))
+                        {
+                            await artifactStream.CopyToAsync(fileStream, 81920, cancellationToken);
+                        }
+                    }
+                }
+                _progressHandler?.Report($"Package downloaded successfully to {outputFilePath}");
+            }
+            catch (Exception) when (cancellationToken.IsCancellationRequested)
+            {
+                DeletePartialFile(outputFilePath);
+                _progressHandler?.Report("Download canceled.");
+            }
+            catch (Exception exception)
+            {
+                _progressHandler?.Report($"Failed to download package: {exception.Message}");
+            }
+        }
+
+        private static void DeletePartialFile(string? path)
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(path) && File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
+        private static string ResolveOutputFilePath(AzureDevOpsParameters parameters)
+        {
+            var path = parameters.OutputFilePath;
+
+            if (Directory.Exists(path) || string.IsNullOrEmpty(Path.GetExtension(path)))
+            {
+                Directory.CreateDirectory(path);
+                return Path.Combine(path, $"{parameters.ArtifactName}.zip");
+            }
+
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            return path;
+        }
+    }
+}

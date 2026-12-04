@@ -115,7 +115,7 @@ namespace AcuCleaner.Services.Registry
             return result;
         }
 
-        public void Cleanup(CleanupParameters cleanupParameters)
+        public void Cleanup(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default)
         {
             if (!cleanupParameters.CleanupRegistry)
             {
@@ -127,6 +127,7 @@ namespace AcuCleaner.Services.Registry
                 int i = 1;
                 foreach (var app in cleanupParameters.Apps)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (!string.IsNullOrEmpty(app.RegistryPath))
                     {
                         _progressHandler?.Report($"Deleting registry entry {i++}/{cleanupParameters.Apps.Count()}: {app.RegistryPath}");
