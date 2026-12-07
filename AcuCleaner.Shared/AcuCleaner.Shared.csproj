@@ -19,7 +19,6 @@
   </ItemGroup>
 
   <ItemGroup>
-	<ProjectReference Include="..\AcuCleaner.Models\AcuCleaner.Models.csproj" />
 	<ProjectReference Include="..\AcuCleaner.Services\AcuCleaner.Services.csproj" />
   </ItemGroup>
 

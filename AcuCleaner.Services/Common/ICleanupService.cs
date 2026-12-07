@@ -1,6 +1,6 @@
 ﻿using AcuCleaner.Models;
 
-namespace AcuCleaner.Services
+namespace AcuCleaner.Services.Common
 {
     public interface ICleanupService : IUtilityService
     {

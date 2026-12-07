@@ -1,4 +1,4 @@
-﻿namespace AcuCleaner.Models
+﻿namespace AcuCleaner.Services.Azure
 {
     public class AzureDevOpsParameters
     {

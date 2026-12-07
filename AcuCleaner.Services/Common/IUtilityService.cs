@@ -1,4 +1,4 @@
-﻿namespace AcuCleaner.Services
+﻿namespace AcuCleaner.Services.Common
 {
     public interface IUtilityService
     {

@@ -1,4 +1,6 @@
-﻿namespace AcuCleaner.Models
+﻿using AcuCleaner.Models;
+
+namespace AcuCleaner.Services.Common
 {
     public interface IAppsCollection
     {

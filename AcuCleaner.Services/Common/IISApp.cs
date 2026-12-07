@@ -1,4 +1,4 @@
-﻿namespace AcuCleaner.Models
+﻿namespace AcuCleaner.Services.Common
 {
     public class IISApp
     {

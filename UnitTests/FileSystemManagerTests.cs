@@ -1,4 +1,4 @@
-using AcuCleaner.Models;
+using AcuCleaner.Services.Common;
 using AcuCleaner.Services.FileSystem;
 
 namespace UnitTests

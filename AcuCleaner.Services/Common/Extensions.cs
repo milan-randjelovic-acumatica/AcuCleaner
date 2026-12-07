@@ -1,6 +1,4 @@
-﻿using AcuCleaner.Models;
-
-namespace AcuCleaner.Services
+﻿namespace AcuCleaner.Services.Common
 {
     public static class Extensions
     {

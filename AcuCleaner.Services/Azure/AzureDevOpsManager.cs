@@ -1,5 +1,4 @@
-﻿using AcuCleaner.Models;
-using Azure.Core;
+﻿using Azure.Core;
 using Azure.Identity;
 using Microsoft.TeamFoundation.Build.WebApi;
 using Microsoft.TeamFoundation.SourceControl.WebApi;

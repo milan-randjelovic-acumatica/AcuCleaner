@@ -15,8 +15,7 @@ namespace UnitTests
                 OrganizationUrl = Constants.OrganizationUrl,
                 ProjectName = Constants.ProjectName,
                 FlexPackagingDefinitionId = Constants.FlexPackagingDefinitionId,
-                BranchName = Constants.BranchName,
-                Limit = Constants.Limit
+                BranchName = Constants.BranchName
             };
             var manager = new AzureDevOpsManager(new Progress<string>(message => { }));
             await manager.GetBuildsAsync(parameters);
