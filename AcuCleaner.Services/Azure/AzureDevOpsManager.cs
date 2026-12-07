@@ -14,21 +14,78 @@ namespace AcuCleaner.Services.Azure
     public class AzureDevOpsManager
     {
         private readonly IProgress<string>? _progressHandler;
+#if NET472
         private DefaultAzureCredential? defaultAzureCredential;
+#else
+        private AzureCliCredential? azureCliCredential;
+        private readonly AzureCliInstaller _azureCliInstaller = new AzureCliInstaller();
+        public Func<bool>? ConfirmCliInstall { get; set; }
+#endif
 
         public AzureDevOpsManager(IProgress<string> progressHandler)
         {
             _progressHandler = progressHandler;
         }
 
+        public Task<bool> EnsureAzureCliInstalledAsync(CancellationToken cancellationToken = default)
+        {
+#if NET472
+            return Task.FromResult(true);
+#else
+            return _azureCliInstaller.EnsureInstalledAsync(_progressHandler, ConfirmCliInstall, cancellationToken);
+#endif
+        }
+
+        public async Task<bool> EnsureAzureCliAuthenticatedAsync(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
+        {
+#if NET472
+            return true;
+#else
+            if (!await EnsureAzureCliInstalledAsync(cancellationToken))
+                return false;
+
+            azureCliCredential ??= new AzureCliCredential();
+            var request = new TokenRequestContext(new[] { parameters.AzureDevOpsScope });
+            try
+            {
+                await azureCliCredential.GetTokenAsync(request, cancellationToken);
+                return true;
+            }
+            catch (Exception ex) when (ex is CredentialUnavailableException || ex is AuthenticationFailedException)
+            {
+                await _azureCliInstaller.LoginAsync(cancellationToken);
+                azureCliCredential = new AzureCliCredential();
+                await azureCliCredential.GetTokenAsync(request, cancellationToken);
+                return true;
+            }
+#endif
+        }
+
         private async Task<AccessToken> GetAccessToken(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
         {
-            if (defaultAzureCredential == null)
-            {
-                defaultAzureCredential = new DefaultAzureCredential();
-            }
+            AccessToken result = default;
 
-            var result = await defaultAzureCredential.GetTokenAsync(new TokenRequestContext(new[] { parameters.AzureDevOpsScope }), cancellationToken);
+            try
+            {
+#if NET472
+                if (defaultAzureCredential == null)
+                {
+                    defaultAzureCredential = new DefaultAzureCredential();
+                }
+
+                result = await defaultAzureCredential.GetTokenAsync(new TokenRequestContext(new[] { parameters.AzureDevOpsScope }), cancellationToken);
+#else
+                if (!await EnsureAzureCliAuthenticatedAsync(parameters, cancellationToken))
+                    throw new OperationCanceledException("Azure CLI setup or sign-in was declined. Azure DevOps authentication was not started.");
+
+                result = await azureCliCredential!.GetTokenAsync(new TokenRequestContext(new[] { parameters.AzureDevOpsScope }), cancellationToken);
+#endif
+            }
+            catch (Exception ex)
+            {
+                _progressHandler?.Report($"Failed to get access token: {ex.Message}");
+                throw;
+            }
 
             return result;
         }

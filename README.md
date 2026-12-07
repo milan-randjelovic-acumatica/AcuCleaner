@@ -50,6 +50,12 @@ Cleanup categories can be enabled independently:
 
 All cleanup categories are enabled by default. The list filters decide which instances are visible; the cleanup checkboxes decide which resource types are acted on. An instance can therefore have only some of its resources removed.
 
+## Azure DevOps packages
+
+The standalone app uses Azure CLI authentication and does not depend on Visual Studio credentials. If Azure CLI is missing, AcuCleaner asks before downloading the official installer over HTTPS, then asks Windows for permission to install it. If Azure CLI has no signed-in account, AcuCleaner launches Azure sign-in in your browser automatically. A network connection and permission to install software are required.
+
+The Visual Studio extension continues to use the Visual Studio Azure authentication provider.
+
 ## Administrative tools
 
 From the **Tools** menu, select rows first, then choose an operation. Each operation asks for confirmation.

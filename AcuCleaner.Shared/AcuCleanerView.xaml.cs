@@ -58,7 +58,20 @@ namespace AcuCleaner.Shared
         public MenuItem OptionsMenu => optionsMenuItem;
 
         /// <summary>The host that provides dialogs and window operations. Must be set by the hosting control.</summary>
-        public IAcuCleanerHost? Host { get; set; }
+        private IAcuCleanerHost? _host;
+        public IAcuCleanerHost? Host
+        {
+            get => _host;
+            set
+            {
+                _host = value;
+#if NET10_0_OR_GREATER
+                AcuManager.AzureDevOpsManager.ConfirmCliInstall = value == null
+                    ? null
+                    : () => value.Confirm("Azure CLI is required to access Azure DevOps. AcuCleaner will download the official Microsoft installer and request Windows permission to install it. Continue?", "Install Azure CLI");
+#endif
+            }
+        }
 
         public AcuCleanerView()
         {
@@ -726,7 +739,20 @@ namespace AcuCleaner.Shared
                 else if (selectedTab?.Header?.ToString() == "Azure DevOps")
                 {
                     if (_allPackages.Count == 0)
-                        await RefreshPackagesList();
+                    {
+                        try
+                        {
+                            SetParameters();
+                            if (await AcuManager.AzureDevOpsManager.EnsureAzureCliAuthenticatedAsync(AcuManager.AzureDevOpsParameters))
+                                await RefreshPackagesList();
+                            else
+                                statusLabel.Text = "Azure CLI setup or sign-in was declined. Packages were not refreshed.";
+                        }
+                        catch (Exception ex)
+                        {
+                            statusLabel.Text = $"Error: {ex.Message}";
+                        }
+                    }
                 }
             }
         }
