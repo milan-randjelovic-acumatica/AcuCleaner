@@ -30,7 +30,6 @@
     <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="18.9.820" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\AcuCleaner.Models\AcuCleaner.Models.csproj" />
     <ProjectReference Include="..\AcuCleaner.Services\AcuCleaner.Services.csproj" />
     <ProjectReference Include="..\AcuCleaner.Shared\AcuCleaner.Shared.csproj" />
   </ItemGroup>
