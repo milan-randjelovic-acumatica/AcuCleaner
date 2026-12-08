@@ -20,6 +20,8 @@
         <converters:VisibilityToBooleanConverter x:Key="VisibilityToBooleanConverter"/>
         <converters:BuildIdMatchConverter x:Key="BuildIdMatchConverter"/>
         <converters:DownloadButtonStateConverter x:Key="DownloadButtonStateConverter"/>
+        <converters:BuildStatusConverter x:Key="BuildStatusConverter"/>
+        <converters:BranchNameConverter x:Key="BranchNameConverter"/>
 
         <Style x:Key="RowExpanderToggleStyle" TargetType="{x:Type ToggleButton}">
             <Setter Property="Focusable" Value="False"/>
@@ -512,21 +514,52 @@
                                     <TextBox x:Name="textBoxOrganizationUrl" Grid.Row="0" Grid.Column="1" Margin="4,2" MinWidth="200"/>
 
                                     <TextBlock Grid.Row="1" Text="Project name" Style="{StaticResource DetailLabelStyle}"/>
-                                    <TextBox x:Name="textBoxProjectName" Grid.Row="1" Grid.Column="1" Margin="4,2" MinWidth="200"/>
+                                    <Grid Grid.Row="1" Grid.Column="1" Margin="4,2">
+                                        <ComboBox x:Name="comboBoxProject"
+                                                  MinWidth="200"
+                                                  IsEditable="True"
+                                                  IsTextSearchEnabled="False"
+                                                  StaysOpenOnEdit="True"
+                                                  TextBoxBase.TextChanged="ComboBoxProject_TextChanged"
+                                                  PreviewKeyDown="ComboBoxProject_PreviewKeyDown"
+                                                  DropDownOpened="ComboBoxProject_DropDownOpened"
+                                                  DropDownClosed="ComboBoxProject_CommitEdit"
+                                                  LostFocus="ComboBoxProject_CommitEdit"
+                                                  SelectionChanged="ComboBoxProject_SelectionChanged"/>
+                                        <ProgressBar x:Name="projectsProgressBar"
+                                                     Height="3"
+                                                     Margin="1,0,1,1"
+                                                     VerticalAlignment="Bottom"
+                                                     IsHitTestVisible="False"
+                                                     IsIndeterminate="True"
+                                                     Visibility="Collapsed"/>
+                                    </Grid>
 
                                     <TextBlock Grid.Row="2" Text="Definition" Style="{StaticResource DetailLabelStyle}"/>
-                                    <TextBox x:Name="textBoxFlexPackagingDefinitionId" Grid.Row="2" Grid.Column="1" Margin="4,2" MinWidth="200" Text="1"/>
+                                    <Grid Grid.Row="2" Grid.Column="1" Margin="4,2">
+                                        <ComboBox x:Name="comboBoxDefinition"
+                                                  MinWidth="200"
+                                                  IsEditable="True"
+                                                  IsTextSearchEnabled="False"
+                                                  StaysOpenOnEdit="True"
+                                                  DisplayMemberPath="Name"
+                                                  TextBoxBase.TextChanged="ComboBoxDefinition_TextChanged"
+                                                  PreviewKeyDown="ComboBoxDefinition_PreviewKeyDown"
+                                                  DropDownOpened="ComboBoxDefinition_DropDownOpened"
+                                                  DropDownClosed="ComboBoxDefinition_CommitEdit"
+                                                  LostFocus="ComboBoxDefinition_CommitEdit"
+                                                  SelectionChanged="ComboBoxDefinition_SelectionChanged"/>
+                                        <ProgressBar x:Name="definitionsProgressBar"
+                                                     Height="3"
+                                                     Margin="1,0,1,1"
+                                                     VerticalAlignment="Bottom"
+                                                     IsHitTestVisible="False"
+                                                     IsIndeterminate="True"
+                                                     Visibility="Collapsed"/>
+                                    </Grid>
 
                                     <TextBlock Grid.Row="3" Text="Branch name" Style="{StaticResource DetailLabelStyle}"/>
                                     <DockPanel Grid.Row="3" Grid.Column="1" Margin="4,2">
-                                        <Button DockPanel.Dock="Right"
-                                                Margin="4,0,0,0"
-                                                Padding="6,2"
-                                                VerticalAlignment="Center"
-                                                ToolTip="Reload the branch list"
-                                                Click="ButtonRefreshBranches_Click">
-                                            <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/refresh.png" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                        </Button>
                                         <Grid>
                                             <ComboBox x:Name="comboBoxBranchName"
                                                       MinWidth="200"
@@ -606,6 +639,8 @@
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="Build" Binding="{Binding BuildNumber}" Width="*" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
+                                    <DataGridTextColumn Header="Branch" Binding="{Binding SourceBranch, Converter={StaticResource BranchNameConverter}, Mode=OneWay}" SortMemberPath="SourceBranch" Width="160" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
+                                    <DataGridTextColumn Header="Status" Binding="{Binding Converter={StaticResource BuildStatusConverter}, Mode=OneWay}" SortMemberPath="Result" Width="110" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
                                     <DataGridTextColumn Header="Date" Binding="{Binding FinishTime, StringFormat=\{0:g\}}" SortMemberPath="FinishTime" Width="150" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
                                     <DataGridTemplateColumn Header="" Width="120" CanUserSort="False" CanUserResize="False">
                                         <DataGridTemplateColumn.CellTemplate>
@@ -688,6 +723,7 @@
                                                     <RowDefinition Height="Auto"/>
                                                     <RowDefinition Height="Auto"/>
                                                     <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
                                                 </Grid.RowDefinitions>
 
                                                 <TextBlock Grid.Row="0" Text="Branch" Style="{StaticResource DetailLabelStyle}"/>
@@ -713,6 +749,9 @@
 
                                                 <TextBlock Grid.Row="7" Text="Commit" Style="{StaticResource DetailLabelStyle}"/>
                                                 <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding SourceVersion}" Style="{StaticResource CellTextStyle}" Margin="4,2"/>
+
+                                                <TextBlock Grid.Row="8" Text="Source URL" Style="{StaticResource DetailLabelStyle}"/>
+                                                <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding Repository.Url, Mode=OneWay}" Style="{StaticResource CellTextStyle}" Margin="4,2"/>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>

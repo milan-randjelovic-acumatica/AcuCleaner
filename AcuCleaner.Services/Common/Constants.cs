@@ -15,6 +15,7 @@
         public const string AzureDevOpsScope = "499b84ac-1321-427f-aa17-267ca6975798/.default";
         public const string ProjectName = "XRP Flex";
         public const int FlexPackagingDefinitionId = 535;
+        public const string FlexPackagingDefinitionName = "xRPFlex-Packaging";
         public const string BranchName = "refs/heads/majors/26.1";
         public const int Limit = 10;
         #endregion

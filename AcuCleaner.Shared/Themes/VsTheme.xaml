@@ -4,7 +4,8 @@
         Control styles for the Visual Studio extension. All colors come from the brushes below, which the host maps to
         the current Visual Studio theme so the UI follows Dark, Light, Blue and High Contrast:
         VsBackgroundBrush, VsForegroundBrush, VsBorderBrush, VsHoverBrush, VsPressedBrush, VsDisabledBrush,
-        VsMenuBackgroundBrush, VsMenuBorderBrush, VsMenuHoverBrush, VsInputBackgroundBrush, VsInputBorderBrush, VsHoverBorderBrush
+        VsMenuBackgroundBrush, VsMenuBorderBrush, VsMenuHoverBrush, VsInputBackgroundBrush, VsInputBorderBrush, VsHoverBorderBrush,
+        VsAccentBrush, VsAccentTextBrush, VsAccentHoverBrush, VsAccentPressedBrush (the primary button)
         plus the brushes listed in AcuCleanerView.xaml and the SystemColors Highlight/HighlightText brushes.
     -->
     <Style TargetType="{x:Type Menu}">
@@ -237,6 +238,38 @@
     </Style>
     <Style x:Key="AcuPrimaryButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Background" Value="{DynamicResource VsAccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource VsAccentTextBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource VsAccentBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="ButtonBorder"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          RecognizesAccessKey="True"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource VsAccentHoverBrush}"/>
+                            <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{DynamicResource VsAccentHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource VsAccentPressedBrush}"/>
+                            <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{DynamicResource VsAccentPressedBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style TargetType="{x:Type DataGrid}">
         <Setter Property="Foreground" Value="{DynamicResource VsForegroundBrush}"/>

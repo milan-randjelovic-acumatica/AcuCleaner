@@ -26,9 +26,11 @@ namespace AcuCleaner.Shared
         private List<Build> _allPackages = new List<Build>();
         private readonly SemaphoreSlim _appRefreshLock = new SemaphoreSlim(1, 1);
         private int _pendingAppRefreshes;
-        private bool _branchesLoaded;
-        private bool _branchesLoading;
-        private bool _updatingBranches;
+        private readonly DropdownLoadState _branchState = new DropdownLoadState();
+        private readonly DropdownLoadState _definitionState = new DropdownLoadState();
+        private readonly DropdownLoadState _projectState = new DropdownLoadState();
+        private string _selectedProjectName = Constants.ProjectName;
+        private int _selectedDefinitionId = Constants.FlexPackagingDefinitionId;
         private string _packagesBranch = string.Empty;
         private readonly IProgress<string> _progressHandler;
 
@@ -67,11 +69,9 @@ namespace AcuCleaner.Shared
             set
             {
                 _host = value;
-#if NET10_0_OR_GREATER
                 AcuManager.AzureDevOpsManager.ConfirmCliInstall = value == null
                     ? null
                     : () => value.Confirm("Azure CLI is required to access Azure DevOps. AcuCleaner will download the official Microsoft installer and request Windows permission to install it. Continue?", "Install Azure CLI");
-#endif
             }
         }
 
@@ -101,10 +101,16 @@ namespace AcuCleaner.Shared
         private async void UserControl_Loaded(object sender, RoutedEventArgs e)
         {
             textBoxOrganizationUrl.Text = Constants.OrganizationUrl;
-            textBoxProjectName.Text = Constants.ProjectName;
+            _projectState.Updating = true;
+            comboBoxProject.ItemsSource = new[] { Constants.ProjectName };
+            comboBoxProject.SelectedIndex = 0;
+            _projectState.Updating = false;
             comboBoxBranchName.Text = TrimBranchPrefix(Constants.BranchName);
             _packagesBranch = AddBranchPrefix(comboBoxBranchName.Text);
-            textBoxFlexPackagingDefinitionId.Text = Constants.FlexPackagingDefinitionId.ToString();
+            _definitionState.Updating = true;
+            comboBoxDefinition.ItemsSource = new[] { new AzureDevOpsDefinition(Constants.FlexPackagingDefinitionId, Constants.FlexPackagingDefinitionName) };
+            comboBoxDefinition.SelectedIndex = 0;
+            _definitionState.Updating = false;
             textBoxOutputFilePath.Text = Directory.GetCurrentDirectory();
 
             _progressHandler.Report("Ready");
@@ -179,7 +185,7 @@ namespace AcuCleaner.Shared
 
         private void ComboBoxBranchName_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_updatingBranches || e.AddedItems.Count == 0)
+            if (_branchState.Updating || e.AddedItems.Count == 0)
                 return;
 
             // The combo box text is updated after SelectionChanged, so defer reading it.
@@ -191,27 +197,343 @@ namespace AcuCleaner.Shared
 
         private async Task RefreshPackagesOnBranchChangeAsync()
         {
-            if (!IsLoaded || _updatingBranches || AddBranchPrefix(comboBoxBranchName.Text) == _packagesBranch)
+            if (!IsLoaded || _branchState.Updating || AddBranchPrefix(comboBoxBranchName.Text) == _packagesBranch)
                 return;
 
             await RefreshPackagesList();
         }
 
+        private async void ComboBoxProject_DropDownOpened(object sender, EventArgs e)
+        {
+            if (!_projectState.Loaded)
+                await RefreshProjectsAsync();
+        }
+
+        private void ComboBoxProject_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // Filtering removes the selected item from the view, which raises a selection change without an added item.
+            if (_projectState.Updating || e.AddedItems.Count == 0 || !IsLoaded)
+                return;
+
+            var project = (string)e.AddedItems[0]!;
+            ClearProjectFilter();
+            if (project == _selectedProjectName)
+                return;
+
+            _selectedProjectName = project;
+            ResetForProjectChange();
+        }
+
+        // Definitions, branches and packages all belong to a project, so none of them are valid after it changes.
+        private void ResetForProjectChange()
+        {
+            _selectedDefinitionId = 0;
+            _definitionState.Loaded = false;
+            _definitionState.Updating = true;
+            try
+            {
+                comboBoxDefinition.ItemsSource = null;
+                comboBoxDefinition.Text = string.Empty;
+            }
+            finally
+            {
+                _definitionState.Updating = false;
+            }
+
+            _branchState.Loaded = false;
+            _branchState.Updating = true;
+            try
+            {
+                comboBoxBranchName.ItemsSource = null;
+            }
+            finally
+            {
+                _branchState.Updating = false;
+            }
+
+            _allPackages = new List<Build>();
+            packagesPager.SetTotalCount(0);
+            ShowPackagesPage();
+            packagesCountLabel.Text = string.Empty;
+            _progressHandler.Report("Select a definition to list its packages.");
+        }
+
+        private void ComboBoxProject_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_projectState.Updating || !IsLoaded || comboBoxProject.ItemsSource == null)
+                return;
+
+            var text = comboBoxProject.Text;
+            if (comboBoxProject.SelectedItem is string selected && selected == text)
+                return;
+
+            _projectState.Updating = true;
+            try
+            {
+                var filter = text.Trim();
+                var view = System.Windows.Data.CollectionViewSource.GetDefaultView(comboBoxProject.ItemsSource);
+                view.Filter = filter.Length == 0
+                    ? null
+                    : (Predicate<object>)(item => ((string)item).IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0);
+
+                // Filtering can drop the selection, which also clears the text the user is typing.
+                comboBoxProject.Text = text;
+                if (comboBoxProject.Template.FindName("PART_EditableTextBox", comboBoxProject) is TextBox editor)
+                    editor.CaretIndex = text.Length;
+            }
+            finally
+            {
+                _projectState.Updating = false;
+            }
+
+            comboBoxProject.IsDropDownOpen = true;
+        }
+
+        private void ComboBoxProject_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter || comboBoxProject.SelectedItem != null || comboBoxProject.ItemsSource == null)
+                return;
+
+            var first = System.Windows.Data.CollectionViewSource.GetDefaultView(comboBoxProject.ItemsSource).Cast<object>().FirstOrDefault();
+            if (first != null)
+            {
+                comboBoxProject.SelectedItem = first;
+                comboBoxProject.IsDropDownOpen = false;
+                e.Handled = true;
+            }
+        }
+
+        private void ComboBoxProject_CommitEdit(object sender, EventArgs e)
+        {
+            if (comboBoxProject.IsDropDownOpen)
+                return;
+
+            // Anything typed that was not picked is discarded in favor of the current project.
+            SelectProject(_selectedProjectName);
+        }
+
+        private void ClearProjectFilter()
+        {
+            if (comboBoxProject.ItemsSource != null)
+                System.Windows.Data.CollectionViewSource.GetDefaultView(comboBoxProject.ItemsSource).Filter = null;
+        }
+
+        private void SelectProject(string name)
+        {
+            if (comboBoxProject.ItemsSource == null)
+                return;
+
+            _projectState.Updating = true;
+            try
+            {
+                ClearProjectFilter();
+                comboBoxProject.SelectedItem = ((IEnumerable<string>)comboBoxProject.ItemsSource).FirstOrDefault(p => p == name);
+                comboBoxProject.Text = name;
+            }
+            finally
+            {
+                _projectState.Updating = false;
+            }
+        }
+
+        private async Task RefreshProjectsAsync()
+        {
+            if (!IsLoaded || _projectState.Loading)
+                return;
+
+            _projectState.Loading = true;
+            projectsProgressBar.Visibility = Visibility.Visible;
+            try
+            {
+                SetAzureDevOpsParameters();
+
+                var projects = await AcuManager.AzureDevOpsManager.GetProjectsAsync(AcuManager.AzureDevOpsParameters);
+
+                _projectState.Updating = true;
+                try
+                {
+                    comboBoxProject.ItemsSource = projects;
+                }
+                finally
+                {
+                    _projectState.Updating = false;
+                }
+                SelectProject(_selectedProjectName);
+
+                _projectState.Loaded = true;
+                _progressHandler.Report($"{projects.Count} project(s) loaded.");
+            }
+            catch (Exception ex)
+            {
+                statusLabel.Text = $"Error: {ex.Message}";
+            }
+            finally
+            {
+                _projectState.Loading = false;
+                projectsProgressBar.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private async void ComboBoxDefinition_DropDownOpened(object sender, EventArgs e)
+        {
+            if (!_definitionState.Loaded)
+                await RefreshDefinitionsAsync();
+        }
+
+        private async void ComboBoxDefinition_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // Filtering removes the selected item from the view, which raises a selection change without an added item.
+            if (_definitionState.Updating || e.AddedItems.Count == 0 || !IsLoaded)
+                return;
+
+            var definition = (AzureDevOpsDefinition)e.AddedItems[0]!;
+            ClearDefinitionFilter();
+            if (definition.Id == _selectedDefinitionId)
+                return;
+
+            _selectedDefinitionId = definition.Id;
+
+            // The branch list belongs to the definition's repository.
+            _branchState.Loaded = false;
+            await RefreshPackagesList();
+        }
+
+        private void ComboBoxDefinition_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_definitionState.Updating || !IsLoaded || comboBoxDefinition.ItemsSource == null)
+                return;
+
+            var text = comboBoxDefinition.Text;
+            if (comboBoxDefinition.SelectedItem is AzureDevOpsDefinition selected && selected.Name == text)
+                return;
+
+            _definitionState.Updating = true;
+            try
+            {
+                var filter = text.Trim();
+                var view = System.Windows.Data.CollectionViewSource.GetDefaultView(comboBoxDefinition.ItemsSource);
+                view.Filter = filter.Length == 0
+                    ? null
+                    : (Predicate<object>)(item => ((AzureDevOpsDefinition)item).Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0);
+
+                // Filtering can drop the selection, which also clears the text the user is typing.
+                comboBoxDefinition.Text = text;
+                if (comboBoxDefinition.Template.FindName("PART_EditableTextBox", comboBoxDefinition) is TextBox editor)
+                    editor.CaretIndex = text.Length;
+            }
+            finally
+            {
+                _definitionState.Updating = false;
+            }
+
+            comboBoxDefinition.IsDropDownOpen = true;
+        }
+
+        private void ComboBoxDefinition_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter || comboBoxDefinition.SelectedItem != null || comboBoxDefinition.ItemsSource == null)
+                return;
+
+            var first = System.Windows.Data.CollectionViewSource.GetDefaultView(comboBoxDefinition.ItemsSource).Cast<object>().FirstOrDefault();
+            if (first != null)
+            {
+                comboBoxDefinition.SelectedItem = first;
+                comboBoxDefinition.IsDropDownOpen = false;
+                e.Handled = true;
+            }
+        }
+
+        private void ComboBoxDefinition_CommitEdit(object sender, EventArgs e)
+        {
+            if (comboBoxDefinition.IsDropDownOpen)
+                return;
+
+            // Anything typed that was not picked is discarded in favor of the current definition.
+            SelectDefinition(_selectedDefinitionId);
+        }
+
+        private void ClearDefinitionFilter()
+        {
+            if (comboBoxDefinition.ItemsSource != null)
+                System.Windows.Data.CollectionViewSource.GetDefaultView(comboBoxDefinition.ItemsSource).Filter = null;
+        }
+
+        private void SelectDefinition(int id)
+        {
+            if (comboBoxDefinition.ItemsSource == null)
+            {
+                // Discard typed text that cannot be matched to anything yet.
+                _definitionState.Updating = true;
+                comboBoxDefinition.Text = string.Empty;
+                _definitionState.Updating = false;
+                return;
+            }
+
+            _definitionState.Updating = true;
+            try
+            {
+                ClearDefinitionFilter();
+                var definition = ((IEnumerable<AzureDevOpsDefinition>)comboBoxDefinition.ItemsSource).FirstOrDefault(d => d.Id == id);
+                comboBoxDefinition.SelectedItem = definition;
+                comboBoxDefinition.Text = definition?.Name ?? string.Empty;
+            }
+            finally
+            {
+                _definitionState.Updating = false;
+            }
+        }
+
+        private async Task RefreshDefinitionsAsync()
+        {
+            if (!IsLoaded || _definitionState.Loading)
+                return;
+
+            _definitionState.Loading = true;
+            definitionsProgressBar.Visibility = Visibility.Visible;
+            try
+            {
+                SetAzureDevOpsParameters();
+
+                var definitions = await AcuManager.AzureDevOpsManager.GetDefinitionsAsync(AcuManager.AzureDevOpsParameters);
+
+                // Replacing the items must not change the definition that is currently selected.
+                _definitionState.Updating = true;
+                try
+                {
+                    comboBoxDefinition.ItemsSource = definitions;
+                }
+                finally
+                {
+                    _definitionState.Updating = false;
+                }
+                SelectDefinition(_selectedDefinitionId);
+
+                _definitionState.Loaded = true;
+                _progressHandler.Report($"{definitions.Count} definition(s) loaded.");
+            }
+            catch (Exception ex)
+            {
+                statusLabel.Text = $"Error: {ex.Message}";
+            }
+            finally
+            {
+                _definitionState.Loading = false;
+                definitionsProgressBar.Visibility = Visibility.Collapsed;
+            }
+        }
+
         private async void ComboBoxBranchName_DropDownOpened(object sender, EventArgs e)
         {
-            if (!_branchesLoaded)
+            if (!_branchState.Loaded)
                 await RefreshBranchesAsync();
         }
 
-        private async void ButtonRefreshBranches_Click(object sender, RoutedEventArgs e)
-            => await RefreshBranchesAsync();
-
         private async Task RefreshBranchesAsync()
         {
-            if (!IsLoaded || _branchesLoading)
+            if (!IsLoaded || _branchState.Loading)
                 return;
 
-            _branchesLoading = true;
+            _branchState.Loading = true;
             branchesProgressBar.Visibility = Visibility.Visible;
             try
             {
@@ -221,7 +543,7 @@ namespace AcuCleaner.Shared
 
                 // Replacing the items must not wipe the branch the user already typed or picked.
                 var current = comboBoxBranchName.Text;
-                _updatingBranches = true;
+                _branchState.Updating = true;
                 try
                 {
                     comboBoxBranchName.ItemsSource = branches.Select(TrimBranchPrefix).ToList();
@@ -229,10 +551,10 @@ namespace AcuCleaner.Shared
                 }
                 finally
                 {
-                    _updatingBranches = false;
+                    _branchState.Updating = false;
                 }
 
-                _branchesLoaded = true;
+                _branchState.Loaded = true;
                 _progressHandler.Report($"{branches.Count} branch(es) loaded.");
             }
             catch (Exception ex)
@@ -241,7 +563,7 @@ namespace AcuCleaner.Shared
             }
             finally
             {
-                _branchesLoading = false;
+                _branchState.Loading = false;
                 branchesProgressBar.Visibility = Visibility.Collapsed;
             }
         }
@@ -250,6 +572,12 @@ namespace AcuCleaner.Shared
         {
             if (!IsLoaded)
                 return;
+
+            if (_selectedDefinitionId == 0)
+            {
+                statusLabel.Text = "Select a definition to list its packages.";
+                return;
+            }
 
             SetParameters();
             _packagesBranch = AcuManager.AzureDevOpsParameters.BranchName;
@@ -325,11 +653,11 @@ namespace AcuCleaner.Shared
             {
                 OrganizationUrl = textBoxOrganizationUrl.Text,
                 AzureDevOpsScope = Constants.AzureDevOpsScope,
-                ProjectName = textBoxProjectName.Text,
+                ProjectName = _selectedProjectName,
                 BranchName = AddBranchPrefix(comboBoxBranchName.Text),
                 ArtifactName = textBoxArtifactName.Text,
                 OutputFilePath = textBoxOutputFilePath.Text,
-                FlexPackagingDefinitionId = int.TryParse(textBoxFlexPackagingDefinitionId.Text, out int definitionId) ? definitionId : 0,
+                FlexPackagingDefinitionId = _selectedDefinitionId,
             };
         }
 
@@ -745,10 +1073,12 @@ namespace AcuCleaner.Shared
                         try
                         {
                             SetParameters();
-                            if (await AcuManager.AzureDevOpsManager.EnsureAzureCliAuthenticatedAsync(AcuManager.AzureDevOpsParameters))
-                                await RefreshPackagesList();
-                            else
-                                statusLabel.Text = "Azure CLI setup or sign-in was declined. Packages were not refreshed.";
+                            await AcuManager.AzureDevOpsManager.EnsureAzureCliAuthenticatedAsync(AcuManager.AzureDevOpsParameters);
+                            await RefreshPackagesList();
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            statusLabel.Text = "Azure CLI setup or sign-in was declined. Packages were not refreshed.";
                         }
                         catch (Exception ex)
                         {

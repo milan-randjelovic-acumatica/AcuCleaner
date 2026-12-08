@@ -44,6 +44,12 @@ namespace AcuCleanerVSExtension
             SetBrush("VsInputBackgroundBrush", EnvironmentColors.ComboBoxBackgroundColorKey);
             SetBrush("VsInputBorderBrush", EnvironmentColors.ComboBoxBorderColorKey);
 
+            var accent = VSColorTheme.GetThemedColor(EnvironmentColors.SystemHighlightColorKey);
+            SetBrush("VsAccentBrush", EnvironmentColors.SystemHighlightColorKey);
+            SetBrush("VsAccentTextBrush", EnvironmentColors.SystemHighlightTextColorKey);
+            SetShiftedBrush("VsAccentHoverBrush", accent, 0.15);
+            SetShiftedBrush("VsAccentPressedBrush", accent, -0.15);
+
             SetBrush("CardBackgroundFillColorDefaultBrush", EnvironmentColors.ToolWindowBackgroundColorKey);
             SetBrush("CardStrokeColorDefaultBrush", EnvironmentColors.ToolWindowBorderColorKey);
             SetBrush("TextFillColorSecondaryBrush", EnvironmentColors.SystemGrayTextColorKey);
@@ -63,6 +69,15 @@ namespace AcuCleanerVSExtension
             byte target = IsDarkTheme() ? (byte)255 : (byte)0;
             byte Mix(byte from) => (byte)(from + (target - from) * amount);
             Resources[resourceKey] = new SolidColorBrush(Color.FromRgb(Mix(background.R), Mix(background.G), Mix(background.B)));
+        }
+
+        // Moves a color toward white (positive amount) or black (negative amount).
+        private void SetShiftedBrush(string resourceKey, System.Drawing.Color color, double amount)
+        {
+            byte target = amount >= 0 ? (byte)255 : (byte)0;
+            double factor = System.Math.Abs(amount);
+            byte Mix(byte from) => (byte)(from + (target - from) * factor);
+            Resources[resourceKey] = new SolidColorBrush(Color.FromRgb(Mix(color.R), Mix(color.G), Mix(color.B)));
         }
 
         private static bool IsDarkTheme()

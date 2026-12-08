@@ -1,6 +1,7 @@
 ﻿using Azure.Core;
 using Azure.Identity;
 using Microsoft.TeamFoundation.Build.WebApi;
+using Microsoft.TeamFoundation.Core.WebApi;
 using Microsoft.TeamFoundation.SourceControl.WebApi;
 using Microsoft.VisualStudio.Services.Client;
 using Microsoft.VisualStudio.Services.WebApi;
@@ -13,51 +14,34 @@ namespace AcuCleaner.Services.Azure
     public class AzureDevOpsManager
     {
         private readonly IProgress<string>? _progressHandler;
-#if NET472
-        private DefaultAzureCredential? defaultAzureCredential;
-#else
-        private AzureCliCredential? azureCliCredential;
+        private AzureCliCredential? _azureCliCredential;
         private readonly AzureCliInstaller _azureCliInstaller = new AzureCliInstaller();
         public Func<bool>? ConfirmCliInstall { get; set; }
-#endif
 
         public AzureDevOpsManager(IProgress<string> progressHandler)
         {
             _progressHandler = progressHandler;
         }
 
-        public Task<bool> EnsureAzureCliInstalledAsync(CancellationToken cancellationToken = default)
-        {
-#if NET472
-            return Task.FromResult(true);
-#else
-            return _azureCliInstaller.EnsureInstalledAsync(_progressHandler, ConfirmCliInstall, cancellationToken);
-#endif
-        }
+        public Task EnsureAzureCliInstalledAsync(CancellationToken cancellationToken = default)
+            => _azureCliInstaller.EnsureInstalledAsync(_progressHandler, ConfirmCliInstall, cancellationToken);
 
-        public async Task<bool> EnsureAzureCliAuthenticatedAsync(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
+        public async Task EnsureAzureCliAuthenticatedAsync(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
         {
-#if NET472
-            return true;
-#else
-            if (!await EnsureAzureCliInstalledAsync(cancellationToken))
-                return false;
+            await EnsureAzureCliInstalledAsync(cancellationToken);
 
-            azureCliCredential ??= new AzureCliCredential();
+            _azureCliCredential ??= new AzureCliCredential();
             var request = new TokenRequestContext(new[] { parameters.AzureDevOpsScope });
             try
             {
-                await azureCliCredential.GetTokenAsync(request, cancellationToken);
-                return true;
+                await _azureCliCredential.GetTokenAsync(request, cancellationToken);
             }
             catch (Exception ex) when (ex is CredentialUnavailableException || ex is AuthenticationFailedException)
             {
                 await _azureCliInstaller.LoginAsync(cancellationToken);
-                azureCliCredential = new AzureCliCredential();
-                await azureCliCredential.GetTokenAsync(request, cancellationToken);
-                return true;
+                _azureCliCredential = new AzureCliCredential();
+                await _azureCliCredential.GetTokenAsync(request, cancellationToken);
             }
-#endif
         }
 
         private async Task<AccessToken> GetAccessToken(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
@@ -66,19 +50,9 @@ namespace AcuCleaner.Services.Azure
 
             try
             {
-#if NET472
-                if (defaultAzureCredential == null)
-                {
-                    defaultAzureCredential = new DefaultAzureCredential();
-                }
+                await EnsureAzureCliAuthenticatedAsync(parameters, cancellationToken);
 
-                result = await defaultAzureCredential.GetTokenAsync(new TokenRequestContext(new[] { parameters.AzureDevOpsScope }), cancellationToken);
-#else
-                if (!await EnsureAzureCliAuthenticatedAsync(parameters, cancellationToken))
-                    throw new OperationCanceledException("Azure CLI setup or sign-in was declined. Azure DevOps authentication was not started.");
-
-                result = await azureCliCredential!.GetTokenAsync(new TokenRequestContext(new[] { parameters.AzureDevOpsScope }), cancellationToken);
-#endif
+                result = await _azureCliCredential!.GetTokenAsync(new TokenRequestContext(new[] { parameters.AzureDevOpsScope }), cancellationToken);
             }
             catch (Exception ex)
             {
@@ -88,9 +62,6 @@ namespace AcuCleaner.Services.Azure
 
             return result;
         }
-
-        private Task<BuildHttpClient> GetHttpClientAsync(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
-            => GetClientAsync<BuildHttpClient>(parameters, cancellationToken);
 
         private async Task<T> GetClientAsync<T>(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
             where T : IVssHttpClient
@@ -122,7 +93,7 @@ namespace AcuCleaner.Services.Azure
 
         public async Task<List<Build>> GetBuildsAsync(AzureDevOpsParameters parameters)
         {
-            var buildClient = await GetHttpClientAsync(parameters);
+            var buildClient = await GetClientAsync<BuildHttpClient>(parameters);
 
             var builds = await buildClient.GetBuildsAsync(parameters.ProjectName,
                 definitions: new List<int> { parameters.FlexPackagingDefinitionId },
@@ -132,13 +103,56 @@ namespace AcuCleaner.Services.Azure
         }
 
         /// <summary>
+        /// Lists all projects of the organization.
+        /// </summary>
+        public async Task<List<string>> GetProjectsAsync(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var projectClient = await GetClientAsync<ProjectHttpClient>(parameters, cancellationToken);
+                var projects = await projectClient.GetProjects(ProjectState.WellFormed);
+                return projects
+                    .Select(p => p.Name)
+                    .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                _progressHandler?.Report($"Failed to list projects: {ex.Message}");
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Lists all build definitions of the project.
+        /// </summary>
+        public async Task<List<AzureDevOpsDefinition>> GetDefinitionsAsync(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var buildClient = await GetClientAsync<BuildHttpClient>(parameters, cancellationToken);
+                var references = await buildClient.GetDefinitionsAsync(parameters.ProjectName, cancellationToken: cancellationToken);
+
+                return references
+                    .Select(d => new AzureDevOpsDefinition(d.Id, d.Name))
+                    .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                _progressHandler?.Report($"Failed to list definitions: {ex.Message}");
+                throw;
+            }
+        }
+
+        /// <summary>
         /// Lists all branches of the repository used by the packaging build definition.
         /// </summary>
         public async Task<List<string>> GetBranchesAsync(AzureDevOpsParameters parameters, CancellationToken cancellationToken = default)
         {
             try
             {
-                var buildClient = await GetHttpClientAsync(parameters, cancellationToken);
+                var buildClient = await GetClientAsync<BuildHttpClient>(parameters, cancellationToken);
                 var gitClient = await GetClientAsync<GitHttpClient>(parameters, cancellationToken);
 
                 var definition = await buildClient.GetDefinitionAsync(parameters.ProjectName, parameters.FlexPackagingDefinitionId, cancellationToken: cancellationToken);
@@ -168,7 +182,7 @@ namespace AcuCleaner.Services.Azure
             try
             {
                 var token = await GetAccessToken(parameters, cancellationToken);
-                var buildClient = await GetHttpClientAsync(parameters, cancellationToken);
+                var buildClient = await GetClientAsync<BuildHttpClient>(parameters, cancellationToken);
 
                 // GetArtifactContentZipAsync answers with a 302 redirect that the VSS client reports as an error,
                 // so download from the artifact's DownloadUrl with a regular HttpClient (which follows redirects).
@@ -210,7 +224,7 @@ namespace AcuCleaner.Services.Azure
             }
         }
 
-        private static void DeletePartialFile(string? path)
+        private void DeletePartialFile(string? path)
         {
             try
             {
@@ -227,7 +241,7 @@ namespace AcuCleaner.Services.Azure
             }
         }
 
-        private static string ResolveOutputFilePath(AzureDevOpsParameters parameters)
+        private string ResolveOutputFilePath(AzureDevOpsParameters parameters)
         {
             var path = parameters.OutputFilePath;
 
