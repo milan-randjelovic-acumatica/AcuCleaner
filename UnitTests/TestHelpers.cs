@@ -63,6 +63,7 @@ namespace UnitTests
 
         public List<CleanupParameters> GetAppsForCleanupCalls { get; } = new List<CleanupParameters>();
         public List<CleanupParameters> CleanupCalls { get; } = new List<CleanupParameters>();
+        public Action? OnCleanup { get; set; }
 
         public IEnumerable<IISApp> GetAllApps() => _appsForCleanup;
 
@@ -72,6 +73,10 @@ namespace UnitTests
             return _appsForCleanup;
         }
 
-        public void Cleanup(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default) => CleanupCalls.Add(cleanupParameters);
+        public void Cleanup(CleanupParameters cleanupParameters, CancellationToken cancellationToken = default)
+        {
+            CleanupCalls.Add(cleanupParameters);
+            OnCleanup?.Invoke();
+        }
     }
 }

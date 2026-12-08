@@ -66,7 +66,13 @@
         <Style x:Key="DetailValueStyle" TargetType="{x:Type DockPanel}">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Margin" Value="0,2"/>
-            <EventSetter Event="MouseLeftButtonDown" Handler="DetailValue_MouseLeftButtonDown"/>
+        </Style>
+        <Style x:Key="DetailOpenButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Content" Value="Open in Explorer"/>
+            <Setter Property="Margin" Value="8,2,4,2"/>
+            <Setter Property="Padding" Value="10,2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <EventSetter Event="Click" Handler="DetailOpen_Click"/>
         </Style>
 
         <Style x:Key="CardStyle" TargetType="{x:Type Border}">
@@ -179,13 +185,13 @@
 
                             <DockPanel Margin="{DynamicResource AcuCardTitleMargin}">
                                 <Button DockPanel.Dock="Right"
-                                        Padding="10,2"
-                                        VerticalAlignment="Center"
-                                        ToolTip="Refresh the instances list"
-                                        Click="ButtonRefreshInstances_Click">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/refresh.png" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                        <TextBlock Text="Refresh" VerticalAlignment="Center"/>
+                                            Padding="14,6"
+                                            VerticalAlignment="Center"
+                                            ToolTip="Refresh the instances list"
+                                            Click="ButtonRefreshInstances_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Style="{StaticResource CellIconStyle}" Width="20" Height="20" Margin="2,0,6,0" Source="/AcuCleaner.Shared;component/Images/refresh.png" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            <TextBlock Text="Refresh" FontSize="14" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                                 <StackPanel Orientation="Horizontal">
@@ -275,11 +281,11 @@
                                             <DataTemplate>
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{Binding InstanceName}" Style="{StaticResource CellTextStyle}"/>
-                                                    <Image Grid.Column="1" Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/instance.png"
+                                                    <TextBlock Grid.Column="1" Text="{Binding InstanceName}" Style="{StaticResource CellTextStyle}"/>
+                                                    <Image Grid.Column="0" Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/instance.png"
                                                    Visibility="{Binding InstanceName, Converter={StaticResource StringToVisibilityConverter}}"/>
                                                 </Grid>
                                             </DataTemplate>
@@ -290,11 +296,11 @@
                                             <DataTemplate>
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{Binding Status}" Style="{StaticResource CellTextStyle}"/>
-                                                    <Image Grid.Column="1" Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/warning.png"
+                                                    <TextBlock Grid.Column="1" Text="{Binding Status}" Style="{StaticResource CellTextStyle}"/>
+                                                    <Image Grid.Column="0" Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/warning.png"
                                                    Visibility="{Binding Active, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
                                                 </Grid>
                                             </DataTemplate>
@@ -305,12 +311,13 @@
                                 </DataGrid.Columns>
                                 <DataGrid.RowDetailsTemplate>
                                     <DataTemplate>
-                                        <Border Margin="28,0,0,6" Padding="8,4"
+                                        <Border Margin="70,0,0,6" Padding="8,4"
                                         BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="2,0,0,0">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="150"/>
                                                     <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto"/>
@@ -322,47 +329,67 @@
                                                     <RowDefinition Height="Auto"/>
                                                 </Grid.RowDefinitions>
 
-                                                <TextBlock Grid.Row="0" Text="Path" Style="{StaticResource DetailLabelStyle}"/>
-                                                <DockPanel Grid.Row="0" Grid.Column="1" Style="{StaticResource DetailValueStyle}" Tag="Path">
-                                                    <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
-                                                    <TextBlock Text="{Binding Path}" Style="{StaticResource CellTextStyle}"/>
-                                                </DockPanel>
+                                                <StackPanel Grid.Row="0" Orientation="Horizontal">
+                                                                                                        <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
+                                                                                                        <TextBlock Text="Path" Style="{StaticResource DetailLabelStyle}"/>
+                                                                                                    </StackPanel>
+                                                                                                    <DockPanel Grid.Row="0" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
+                                                                                                        <TextBlock Text="{Binding Path}" Style="{StaticResource CellTextStyle}"/>
+                                                                                                    </DockPanel>
+                                                                                                    <Button Grid.Row="0" Grid.Column="2" Tag="Path" Style="{StaticResource DetailOpenButtonStyle}"/>
 
-                                                <TextBlock Grid.Row="1" Text="AspTempFiles Path" Style="{StaticResource DetailLabelStyle}"/>
-                                                <DockPanel Grid.Row="1" Grid.Column="1" Style="{StaticResource DetailValueStyle}" Tag="AspTempFilesPath">
-                                                    <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
-                                                    <TextBlock Text="{Binding AspTempFilesPath}" Style="{StaticResource CellTextStyle}"/>
-                                                </DockPanel>
+                                                <StackPanel Grid.Row="1" Orientation="Horizontal">
+                                                                                                        <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
+                                                                                                        <TextBlock Text="AspTempFiles Path" Style="{StaticResource DetailLabelStyle}"/>
+                                                                                                    </StackPanel>
+                                                                                                    <DockPanel Grid.Row="1" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
+                                                                                                        <TextBlock Text="{Binding AspTempFilesPath}" Style="{StaticResource CellTextStyle}"/>
+                                                                                                    </DockPanel>
+                                                                                                    <Button Grid.Row="1" Grid.Column="2" Tag="AspTempFilesPath" Style="{StaticResource DetailOpenButtonStyle}"/>
 
-                                                <TextBlock Grid.Row="2" Text="Customization Path" Style="{StaticResource DetailLabelStyle}"/>
-                                                <DockPanel Grid.Row="2" Grid.Column="1" Style="{StaticResource DetailValueStyle}" Tag="CustomizationPath">
-                                                    <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
-                                                    <TextBlock Text="{Binding CustomizationPath}" Style="{StaticResource CellTextStyle}"/>
-                                                </DockPanel>
+                                                <StackPanel Grid.Row="2" Orientation="Horizontal">
+                                                                                                        <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
+                                                                                                        <TextBlock Text="Customization Path" Style="{StaticResource DetailLabelStyle}"/>
+                                                                                                    </StackPanel>
+                                                                                                    <DockPanel Grid.Row="2" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
+                                                                                                        <TextBlock Text="{Binding CustomizationPath}" Style="{StaticResource CellTextStyle}"/>
+                                                                                                    </DockPanel>
+                                                                                                    <Button Grid.Row="2" Grid.Column="2" Tag="CustomizationPath" Style="{StaticResource DetailOpenButtonStyle}"/>
 
-                                                <TextBlock Grid.Row="3" Text="Backup Path" Style="{StaticResource DetailLabelStyle}"/>
-                                                <DockPanel Grid.Row="3" Grid.Column="1" Style="{StaticResource DetailValueStyle}" Tag="BackupPath">
-                                                    <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
-                                                    <TextBlock Text="{Binding BackupPath}" Style="{StaticResource CellTextStyle}"/>
-                                                </DockPanel>
+                                                <StackPanel Grid.Row="3" Orientation="Horizontal">
+                                                                                                        <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
+                                                                                                        <TextBlock Text="Backup Path" Style="{StaticResource DetailLabelStyle}"/>
+                                                                                                    </StackPanel>
+                                                                                                    <DockPanel Grid.Row="3" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
+                                                                                                        <TextBlock Text="{Binding BackupPath}" Style="{StaticResource CellTextStyle}"/>
+                                                                                                    </DockPanel>
+                                                                                                    <Button Grid.Row="3" Grid.Column="2" Tag="BackupPath" Style="{StaticResource DetailOpenButtonStyle}"/>
 
-                                                <TextBlock Grid.Row="4" Text="Snapshot Path" Style="{StaticResource DetailLabelStyle}"/>
-                                                <DockPanel Grid.Row="4" Grid.Column="1" Style="{StaticResource DetailValueStyle}" Tag="SnapshotPath">
-                                                    <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
-                                                    <TextBlock Text="{Binding SnapshotPath}" Style="{StaticResource CellTextStyle}"/>
-                                                </DockPanel>
+                                                <StackPanel Grid.Row="4" Orientation="Horizontal">
+                                                                                                        <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/folder.png"/>
+                                                                                                        <TextBlock Text="Snapshot Path" Style="{StaticResource DetailLabelStyle}"/>
+                                                                                                    </StackPanel>
+                                                                                                    <DockPanel Grid.Row="4" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
+                                                                                                        <TextBlock Text="{Binding SnapshotPath}" Style="{StaticResource CellTextStyle}"/>
+                                                                                                    </DockPanel>
+                                                                                                    <Button Grid.Row="4" Grid.Column="2" Tag="SnapshotPath" Style="{StaticResource DetailOpenButtonStyle}"/>
 
-                                                <TextBlock Grid.Row="5" Text="Database" Style="{StaticResource DetailLabelStyle}"/>
-                                                <DockPanel Grid.Row="5" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
+                                                <StackPanel Grid.Row="5" Orientation="Horizontal">
                                                     <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/database.png"/>
+                                                    <TextBlock Text="Database" Style="{StaticResource DetailLabelStyle}"/>
+                                                </StackPanel>
+                                                <DockPanel Grid.Row="5" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
                                                     <TextBlock Text="{Binding Database}" Style="{StaticResource CellTextStyle}"/>
                                                 </DockPanel>
 
-                                                <TextBlock Grid.Row="6" Text="Registry Path" Style="{StaticResource DetailLabelStyle}"/>
-                                                <DockPanel Grid.Row="6" Grid.Column="1" Style="{StaticResource DetailValueStyle}" Tag="RegistryPath">
-                                                    <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/registry.png"/>
-                                                    <TextBlock Text="{Binding RegistryPath}" Style="{StaticResource CellTextStyle}"/>
-                                                </DockPanel>
+                                                <StackPanel Grid.Row="6" Orientation="Horizontal">
+                                                                                                        <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/registry.png"/>
+                                                                                                        <TextBlock Text="Registry Path" Style="{StaticResource DetailLabelStyle}"/>
+                                                                                                    </StackPanel>
+                                                                                                    <DockPanel Grid.Row="6" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
+                                                                                                        <TextBlock Text="{Binding RegistryPath}" Style="{StaticResource CellTextStyle}"/>
+                                                                                                    </DockPanel>
+                                                                                                    <Button Grid.Row="6" Grid.Column="2" Tag="RegistryPath" Style="{StaticResource DetailOpenButtonStyle}"/>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
@@ -484,13 +511,13 @@
                             </Grid.RowDefinitions>
                             <DockPanel Margin="{DynamicResource AcuCardTitleMargin}">
                                 <Button DockPanel.Dock="Right"
-                                        Padding="10,2"
-                                        VerticalAlignment="Center"
-                                        ToolTip="Refresh the packages list"
-                                        Click="ButtonRefreshPackages_Click">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Image Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/refresh.png" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                        <TextBlock Text="Refresh" VerticalAlignment="Center"/>
+                                            Padding="14,6"
+                                            VerticalAlignment="Center"
+                                            ToolTip="Refresh the packages list"
+                                            Click="ButtonRefreshPackages_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Style="{StaticResource CellIconStyle}" Width="20" Height="20" Margin="2,0,6,0" Source="/AcuCleaner.Shared;component/Images/refresh.png" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            <TextBlock Text="Refresh" FontSize="14" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                                 <StackPanel Orientation="Horizontal">
@@ -618,7 +645,14 @@
                                       AlternatingRowBackground="Transparent"
                                       BorderThickness="0"
                                       CellStyle="{StaticResource SelectableCellStyle}"
-                                      LoadingRow="AzureDevOpsItemsGrid_LoadingRow">
+                                      LoadingRow="AzureDevOpsItemsGrid_LoadingRow"
+                                      PreviewMouseRightButtonDown="DataGrid_PreviewMouseRightButtonDown"
+                                      ContextMenuOpening="DataGrid_ContextMenuOpening">
+                                <DataGrid.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Open in Browser" Click="OpenBuildInBrowserMenuItem_Click"/>
+                                    </ContextMenu>
+                                </DataGrid.ContextMenu>
                                 <DataGrid.RowStyle>
                                     <Style TargetType="{x:Type DataGridRow}" BasedOn="{StaticResource {x:Type DataGridRow}}">
                                         <Setter Property="MinHeight" Value="{DynamicResource AcuRowHeight}"/>
@@ -648,7 +682,20 @@
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="Build" Binding="{Binding BuildNumber}" Width="*" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
-                                    <DataGridTextColumn Header="Branch" Binding="{Binding SourceBranch, Converter={StaticResource BranchNameConverter}, Mode=OneWay}" SortMemberPath="SourceBranch" Width="160" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
+                                    <DataGridTemplateColumn Header="Branch" SortMemberPath="SourceBranch" Width="160">
+                                                                            <DataGridTemplateColumn.CellTemplate>
+                                                                                <DataTemplate>
+                                                                                    <Grid>
+                                                                                        <Grid.ColumnDefinitions>
+                                                                                            <ColumnDefinition Width="Auto"/>
+                                                                                            <ColumnDefinition Width="*"/>
+                                                                                        </Grid.ColumnDefinitions>
+                                                                                        <Image Grid.Column="0" Style="{StaticResource CellIconStyle}" Source="/AcuCleaner.Shared;component/Images/git.png"/>
+                                                                                        <TextBlock Grid.Column="1" Text="{Binding SourceBranch, Converter={StaticResource BranchNameConverter}, Mode=OneWay}" Style="{StaticResource CellTextStyle}"/>
+                                                                                    </Grid>
+                                                                                </DataTemplate>
+                                                                            </DataGridTemplateColumn.CellTemplate>
+                                                                        </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="Status" Binding="{Binding Converter={StaticResource BuildStatusConverter}, Mode=OneWay}" SortMemberPath="Result" Width="110" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
                                     <DataGridTextColumn Header="Date" Binding="{Binding FinishTime, StringFormat=\{0:g\}}" SortMemberPath="FinishTime" Width="150" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
                                     <DataGridTemplateColumn Header="" Width="120" CanUserSort="False" CanUserResize="False">
@@ -720,7 +767,7 @@
                                 </DataGrid.Columns>
                                 <DataGrid.RowDetailsTemplate>
                                     <DataTemplate>
-                                        <Border Margin="28,0,0,6" Padding="8,4"
+                                        <Border Margin="70,0,0,6" Padding="8,4"
                                                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="2,0,0,0">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>

@@ -9,6 +9,7 @@
         public const string Sites = "Sites";
         public const string WebConfig = "Web.config";
 
+
         #region Azure DevOps Constants
 
         public const string OrganizationUrl = "https://dev.azure.com/cegid";
@@ -17,7 +18,8 @@
         public const int FlexPackagingDefinitionId = 535;
         public const string FlexPackagingDefinitionName = "xRPFlex-Packaging";
         public const string BranchName = "refs/heads/majors/26.1";
-        public const int Limit = 10;
+        public const string BranchPrefix = "refs/heads/";
+
         #endregion
 
         public static readonly List<string> ConnectionStrings = new List<string>()

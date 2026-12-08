@@ -17,7 +17,7 @@ namespace UnitTests
             {
                 // Real services hit IIS, SQL Server and the registry, so swap them for fakes.
                 typeof(AcuManager)
-                    .GetProperty("_utilityServices", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .GetProperty("_cleanupServices", BindingFlags.Instance | BindingFlags.NonPublic)!
                     .SetValue(manager, services.ToList());
             }
 
@@ -69,7 +69,7 @@ namespace UnitTests
         }
 
         [TestMethod]
-        public void GetAllInstances_PassesCleanupParametersToEveryService()
+        public void GetAllInstances_UsesItsOwnParametersForEveryService()
         {
             var first = new FakeCleanupService();
             var second = new FakeCleanupService();
@@ -77,8 +77,21 @@ namespace UnitTests
 
             manager.GetAllInstances();
 
-            Assert.AreSame(manager.CleanupParameters, first.GetAppsForCleanupCalls.Single());
-            Assert.AreSame(manager.CleanupParameters, second.GetAppsForCleanupCalls.Single());
+            var scanParameters = first.GetAppsForCleanupCalls.Single();
+            Assert.AreNotSame(manager.CleanupParameters, scanParameters);
+            Assert.AreSame(scanParameters, second.GetAppsForCleanupCalls.Single());
+        }
+
+        [TestMethod]
+        public void GetAllInstances_DoesNotChangeAppsSelectedForCleanup()
+        {
+            var selected = App("Selected");
+            var manager = CreateManager(new FakeCleanupService(App("Selected"), App("Other"), App("Another")));
+            manager.CleanupParameters.Apps = new List<IISApp> { selected };
+
+            manager.GetAllInstances();
+
+            CollectionAssert.AreEqual(new[] { selected }, manager.CleanupParameters.Apps.ToList());
         }
 
         [TestMethod]
@@ -98,15 +111,14 @@ namespace UnitTests
         }
 
         [TestMethod]
-        public void GetAllInstances_KeepsAppsAlreadyInCleanupParameters()
+        public void GetAllInstances_IgnoresAppsAlreadyInCleanupParameters()
         {
-            var existing = App("Existing");
             var manager = CreateManager(new FakeCleanupService(App("New")));
-            manager.CleanupParameters.Apps = new[] { existing };
+            manager.CleanupParameters.Apps = new[] { App("Existing") };
 
             var result = manager.GetAllInstances().ToList();
 
-            CollectionAssert.AreEquivalent(new[] { "Existing", "New" }, result.Select(a => a.InstanceName).ToList());
+            CollectionAssert.AreEqual(new[] { "New" }, result.Select(a => a.InstanceName).ToList());
         }
 
         [TestMethod]
@@ -252,6 +264,22 @@ namespace UnitTests
 
             Assert.AreSame(manager.CleanupParameters, first.CleanupCalls.Single());
             Assert.AreSame(manager.CleanupParameters, second.CleanupCalls.Single());
+        }
+
+        [TestMethod]
+        public void Cleanup_ReplacingCleanupParametersMidRun_StillUsesTheOriginalForEveryService()
+        {
+            var original = new CleanupParameters { Apps = new List<IISApp> { App("Selected") } };
+            AcuManager? manager = null;
+            var first = new FakeCleanupService { OnCleanup = () => manager!.CleanupParameters = new CleanupParameters { Apps = new List<IISApp> { App("Everything") } } };
+            var second = new FakeCleanupService();
+            manager = CreateManager(first, second);
+            manager.CleanupParameters = original;
+
+            manager.Cleanup();
+
+            Assert.AreSame(original, first.CleanupCalls.Single());
+            Assert.AreSame(original, second.CleanupCalls.Single());
         }
     }
 }

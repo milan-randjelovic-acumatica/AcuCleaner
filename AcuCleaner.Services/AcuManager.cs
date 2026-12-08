@@ -42,21 +42,24 @@ namespace AcuCleaner.Services
 
         public IAppsCollection GetAllInstances()
         {
-            _apps = new List<IISApp>();
+            // The scan must not touch CleanupParameters: a scan overlapping a pending or running cleanup would
+            // otherwise add every discovered database and registry entry to the apps that get deleted.
+            var scanParameters = new CleanupParameters();
 
             foreach (var cleanupService in _cleanupServices)
             {
-                var appsForCleanup = cleanupService?.GetAppsForCleanup(CleanupParameters) ?? Enumerable.Empty<IISApp>();
+                var appsForCleanup = cleanupService?.GetAppsForCleanup(scanParameters) ?? Enumerable.Empty<IISApp>();
                 if (appsForCleanup.Any())
                 {
-                    CleanupParameters.Apps = CleanupParameters.Apps
+                    scanParameters.Apps = scanParameters.Apps
                         .Concat(appsForCleanup)
                         .GroupBy(x => x.InstanceName)
-                        .Select(g => g.First());
+                        .Select(g => g.First())
+                        .ToList();
                 }
             }
 
-            _apps = CleanupParameters.Apps;
+            _apps = scanParameters.Apps;
 
             return this;
         }
@@ -111,6 +114,8 @@ namespace AcuCleaner.Services
 
         public void Cleanup(CancellationToken cancellationToken = default)
         {
+            // Every service must work on the same parameters, even if CleanupParameters is replaced mid-cleanup.
+            var parameters = CleanupParameters;
             var iisService = _cleanupServices.OfType<IISManager>().FirstOrDefault();
 
             iisService?.Stop();
@@ -120,7 +125,7 @@ namespace AcuCleaner.Services
                 foreach (var cleanupService in _cleanupServices)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    cleanupService?.Cleanup(CleanupParameters, cancellationToken);
+                    cleanupService?.Cleanup(parameters, cancellationToken);
                 }
             }
             finally

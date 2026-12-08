@@ -227,7 +227,8 @@ namespace AcuCleaner.Shared
             await _appRefreshLock.WaitAsync();
             try
             {
-                SetParameters();
+                // Only the filter is needed; replacing CleanupParameters here would wipe the apps picked for a pending cleanup.
+                SetFilterParameters();
 
                 _allApps = await Task.Run(() => AcuManager
                     .GetAllInstances()
@@ -268,15 +269,12 @@ namespace AcuCleaner.Shared
                 _packages.Add(build);
         }
 
-        private const string BranchPrefix = "refs/heads/";
+        private string TrimBranchPrefix(string branch) => branch.StartsWith(Constants.BranchPrefix, StringComparison.OrdinalIgnoreCase) ? branch.Substring(Constants.BranchPrefix.Length) : branch;
 
-        private static string TrimBranchPrefix(string branch)
-            => branch.StartsWith(BranchPrefix, StringComparison.OrdinalIgnoreCase) ? branch.Substring(BranchPrefix.Length) : branch;
-
-        private static string AddBranchPrefix(string branch)
+        private string AddBranchPrefix(string branch)
         {
             branch = branch.Trim();
-            return branch.Length == 0 || branch.StartsWith("refs/", StringComparison.OrdinalIgnoreCase) ? branch : BranchPrefix + branch;
+            return branch.Length == 0 || branch.StartsWith("refs/", StringComparison.OrdinalIgnoreCase) ? branch : Constants.BranchPrefix + branch;
         }
 
         private void ComboBoxBranchName_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1166,18 +1164,41 @@ namespace AcuCleaner.Shared
                 return;
 
             var row = FindVisualParent<DataGridRow>(source);
-            if (row == null || row.IsSelected)
+            if (row == null || row.IsSelected || sender is not DataGrid grid)
                 return;
 
-            dataGrid.SelectedItems.Clear();
+            grid.SelectedItems.Clear();
             row.IsSelected = true;
             row.Focus();
         }
 
         private void DataGrid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
-            if (dataGrid.SelectedItems.Count == 0 || e.OriginalSource is not DependencyObject source || FindVisualParent<DataGridRow>(source) == null)
+            if (sender is not DataGrid grid || grid.SelectedItems.Count == 0 || e.OriginalSource is not DependencyObject source || FindVisualParent<DataGridRow>(source) == null)
                 e.Handled = true;
+        }
+
+        private void OpenBuildInBrowserMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (var build in azureDevOpsItemsGrid.SelectedItems.OfType<Build>().ToList())
+            {
+                var url = GetBuildUrl(build);
+                if (url == null)
+                {
+                    _progressHandler.Report($"Build {build.BuildNumber} has no URL.");
+                    continue;
+                }
+
+                AcuManager.IISManager.OpenInBrowser(url);
+            }
+        }
+
+        private string? GetBuildUrl(Build build)
+        {
+            if (build.Links?.Links != null && build.Links.Links.TryGetValue("web", out var web) && web is Microsoft.VisualStudio.Services.WebApi.ReferenceLink { Href: { Length: > 0 } href })
+                return href;
+
+            return string.IsNullOrEmpty(build.Url) ? null : build.Url;
         }
 
         private void DataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -1199,10 +1220,9 @@ namespace AcuCleaner.Shared
             OpenProperty(app, propertyName);
         }
 
-        // Details values are not grid cells, so they carry the property name in Tag and are opened on double-click.
-        private void DetailValue_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        private void DetailOpen_Click(object sender, RoutedEventArgs e)
         {
-            if (e.ClickCount != 2 || sender is not FrameworkElement { DataContext: IISApp app } element)
+            if (sender is not FrameworkElement { DataContext: IISApp app } element)
                 return;
 
             OpenProperty(app, element.Tag as string);

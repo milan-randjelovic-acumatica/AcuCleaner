@@ -16,6 +16,7 @@
 	<Resource Include="Images\refresh.png" />
 	<Resource Include="Images\download.png" />
 	<Resource Include="Images\warning.png" />
+	<Resource Include="Images\git.png" />
   </ItemGroup>
 
   <ItemGroup>
