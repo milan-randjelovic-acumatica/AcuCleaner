@@ -17,7 +17,7 @@ namespace AcuCleaner.Shared.Converters
             bool canDownload = values.Length > 0 && values[0] is bool b && b;
             bool isDownloading = values.Length > 2 && values[1] is int rowId && values[2] is int downloadingId && rowId == downloadingId;
             bool buildCompleted = values.Length > 3 && values[3] is BuildStatus status && status == BuildStatus.Completed;
-            bool buildSucceeded = values.Length > 4 && values[4] is BuildResult result && result == BuildResult.Succeeded;
+            bool buildSucceeded = values.Length > 4 && values[4] is BuildResult result && (result == BuildResult.Succeeded || result == BuildResult.PartiallySucceeded);
             if (parameter is string p && p == "ToolTip")
             {
                 if (isDownloading)
