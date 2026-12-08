@@ -400,7 +400,7 @@
                             <Border x:Name="cardCleanup" Style="{StaticResource CardStyle}" Margin="{DynamicResource AcuStackedCardMargin}">
                                 <StackPanel>
                                     <TextBlock Text="Cleanup" Style="{StaticResource CardTitleStyle}" Margin="{DynamicResource AcuCardTitleMargin}"/>
-                                    <Expander x:Name="expanderCleanupOptions" Header="Cleanup options" IsExpanded="False">
+                                    <Expander x:Name="expanderCleanupOptions" Header="Cleanup settings" IsExpanded="False">
                                         <StackPanel Margin="0,4,0,0">
                                             <CheckBox x:Name="checkBoxCleanupIISApps"        Style="{StaticResource OptionStyle}" Content="Cleanup IIS apps"            IsChecked="True"/>
                                             <CheckBox x:Name="checkBoxCleanupFiles"          Style="{StaticResource OptionStyle}" Content="Cleanup Files"               IsChecked="True"/>
@@ -494,15 +494,36 @@
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                 </StackPanel>
                             </DockPanel>
-                            <Expander Grid.Row="1" Header="Azure parameters" IsExpanded="False" Margin="0,0,0,6">
+                            <StackPanel Grid.Row="1">
+                            <Grid Width="400" HorizontalAlignment="Left" Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Branch" Style="{StaticResource DetailLabelStyle}"/>
+                                <Grid Grid.Column="1" Margin="4,2">
+                                    <ComboBox x:Name="comboBoxBranchName"
+                                              MinWidth="200"
+                                              IsEditable="True"
+                                              DropDownOpened="ComboBoxBranchName_DropDownOpened"
+                                              SelectionChanged="ComboBoxBranchName_SelectionChanged"
+                                              LostFocus="ComboBoxBranchName_CommitEdit"/>
+                                    <ProgressBar x:Name="branchesProgressBar"
+                                                 Height="3"
+                                                 Margin="1,0,1,1"
+                                                 VerticalAlignment="Bottom"
+                                                 IsHitTestVisible="False"
+                                                 IsIndeterminate="True"
+                                                 Visibility="Collapsed"/>
+                                </Grid>
+                            </Grid>
+                            <Expander Header="Additional settings" IsExpanded="False" Margin="0,0,0,6">
                                 <Grid Margin="0,4,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
@@ -558,33 +579,15 @@
                                                      Visibility="Collapsed"/>
                                     </Grid>
 
-                                    <TextBlock Grid.Row="3" Text="Branch name" Style="{StaticResource DetailLabelStyle}"/>
-                                    <DockPanel Grid.Row="3" Grid.Column="1" Margin="4,2">
-                                        <Grid>
-                                            <ComboBox x:Name="comboBoxBranchName"
-                                                      MinWidth="200"
-                                                      IsEditable="True"
-                                                      DropDownOpened="ComboBoxBranchName_DropDownOpened"
-                                                      SelectionChanged="ComboBoxBranchName_SelectionChanged"
-                                                      LostFocus="ComboBoxBranchName_CommitEdit"/>
-                                            <ProgressBar x:Name="branchesProgressBar"
-                                                         Height="3"
-                                                         Margin="1,0,1,1"
-                                                         VerticalAlignment="Bottom"
-                                                         IsHitTestVisible="False"
-                                                         IsIndeterminate="True"
-                                                         Visibility="Collapsed"/>
-                                        </Grid>
-                                    </DockPanel>
+                                    <TextBlock Grid.Row="3" Text="Artifact name" Style="{StaticResource DetailLabelStyle}"/>
+                                    <TextBox x:Name="textBoxArtifactName" Grid.Row="3" Grid.Column="1" Margin="4,2" MinWidth="200" Text="xRPFlex"/>
 
-                                    <TextBlock Grid.Row="4" Text="Artifact name" Style="{StaticResource DetailLabelStyle}"/>
-                                    <TextBox x:Name="textBoxArtifactName" Grid.Row="4" Grid.Column="1" Margin="4,2" MinWidth="200" Text="xRPFlex"/>
-
-                                    <TextBlock Grid.Row="5" Text="Output file path" Style="{StaticResource DetailLabelStyle}"/>
-                                    <TextBox x:Name="textBoxOutputFilePath" Grid.Row="5" Grid.Column="1" Margin="4,2" MinWidth="200"/>
+                                    <TextBlock Grid.Row="4" Text="Output folder" Style="{StaticResource DetailLabelStyle}"/>
+                                    <TextBox x:Name="textBoxOutputFilePath" Grid.Row="4" Grid.Column="1" Margin="4,2" MinWidth="200"/>
 
                                 </Grid>
                             </Expander>
+                            </StackPanel>
                             <ProgressBar x:Name="packagesProgressBar"
                                          Grid.Row="2"
                                          Panel.ZIndex="1"
