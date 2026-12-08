@@ -1128,6 +1128,12 @@ namespace AcuCleaner.Shared
             }
         }
 
+        private void OpenInBrowserMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (var app in dataGrid.SelectedItems.OfType<IISApp>().ToList())
+                AcuManager.IISManager.OpenInBrowser(app.InstanceUrl);
+        }
+
         private void ResetPasswordMenuItem_Click(object sender, RoutedEventArgs e)
         {
             ResetPassword();
@@ -1151,6 +1157,27 @@ namespace AcuCleaner.Shared
         private void ApplyAllPatchesMenuItem_Click(object sender, RoutedEventArgs e)
         {
             ApplyAllPatches();
+        }
+
+        // Right-click selects the row under the cursor (keeping an existing multi-selection if the row is already part of it).
+        private void DataGrid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.OriginalSource is not DependencyObject source)
+                return;
+
+            var row = FindVisualParent<DataGridRow>(source);
+            if (row == null || row.IsSelected)
+                return;
+
+            dataGrid.SelectedItems.Clear();
+            row.IsSelected = true;
+            row.Focus();
+        }
+
+        private void DataGrid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+        {
+            if (dataGrid.SelectedItems.Count == 0 || e.OriginalSource is not DependencyObject source || FindVisualParent<DataGridRow>(source) == null)
+                e.Handled = true;
         }
 
         private void DataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)

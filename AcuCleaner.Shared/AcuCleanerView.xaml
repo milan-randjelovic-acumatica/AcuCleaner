@@ -135,18 +135,10 @@
         </Style>
     </UserControl.Resources>
     <DockPanel>
-        <!-- Menu bar (File / Tools) -->
+        <!-- Menu bar (File); the tool actions live in the instances grid context menu -->
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="File">
                 <MenuItem Header="Exit"          InputGestureText="Alt+F4"  Click="ExitMenuItem_Click"/>
-            </MenuItem>
-            <MenuItem Header="Tools">
-                <MenuItem Header="Reset Password"          InputGestureText="Ctrl+R" Click="ResetPasswordMenuItem_Click"/>
-                <MenuItem Header="Enable Legacy UI"        InputGestureText="Ctrl+L" Click="EnableLegacyUIMenuItem_Click"/>
-                <MenuItem Header="Enable Modern UI Switch" InputGestureText="Ctrl+M" Click="EnableModernUISwitchMenuItem_Click"/>
-                <MenuItem Header="Extend Session Timeout"  InputGestureText="Ctrl+T" Click="ExtendSessionTimeoutMenuItem_Click"/>
-                <Separator/>
-                <MenuItem Header="Apply All Patches"       InputGestureText="Ctrl+P" Click="ApplyAllPatchesMenuItem_Click"/>
             </MenuItem>
             <!-- Empty by default; hosts that want options populate it and make it visible. -->
             <MenuItem x:Name="optionsMenuItem" Header="Options" Visibility="Collapsed"/>
@@ -230,7 +222,21 @@
                               BorderThickness="0"
                               CellStyle="{StaticResource SelectableCellStyle}"
                               LoadingRow="DataGrid_LoadingRow"
+                              PreviewMouseRightButtonDown="DataGrid_PreviewMouseRightButtonDown"
+                              ContextMenuOpening="DataGrid_ContextMenuOpening"
                               MouseDoubleClick="DataGrid_MouseDoubleClick">
+                                <DataGrid.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Open in Browser" Click="OpenInBrowserMenuItem_Click"/>
+                                        <Separator/>
+                                        <MenuItem Header="Reset Password" InputGestureText="Ctrl+R" Click="ResetPasswordMenuItem_Click"/>
+                                        <MenuItem Header="Enable Legacy UI"        InputGestureText="Ctrl+L" Click="EnableLegacyUIMenuItem_Click"/>
+                                        <MenuItem Header="Enable Modern UI Switch" InputGestureText="Ctrl+M" Click="EnableModernUISwitchMenuItem_Click"/>
+                                        <MenuItem Header="Extend Session Timeout"  InputGestureText="Ctrl+T" Click="ExtendSessionTimeoutMenuItem_Click"/>
+                                        <Separator/>
+                                        <MenuItem Header="Apply All Patches"       InputGestureText="Ctrl+P" Click="ApplyAllPatchesMenuItem_Click"/>
+                                    </ContextMenu>
+                                </DataGrid.ContextMenu>
                                 <DataGrid.RowStyle>
                                     <Style TargetType="{x:Type DataGridRow}" BasedOn="{StaticResource {x:Type DataGridRow}}">
                                         <!-- A fixed Height would clip the row details, so the row height is a minimum. -->
