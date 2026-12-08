@@ -6,6 +6,7 @@ using Microsoft.TeamFoundation.Build.WebApi;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -32,14 +33,21 @@ namespace AcuCleaner.Shared
         private readonly DropdownLoadState _branchState = new DropdownLoadState();
         private readonly DropdownLoadState _definitionState = new DropdownLoadState();
         private readonly DropdownLoadState _projectState = new DropdownLoadState();
-        private string _selectedProjectName = Constants.ProjectName;
-        private int _selectedDefinitionId = Constants.FlexPackagingDefinitionId;
+        private string _selectedProjectName = string.Empty;
+        private int _selectedDefinitionId;
         private string _packagesBranch = string.Empty;
         private readonly IProgress<string> _progressHandler;
         private bool _isLoadingFilterSettings;
 
-        private static readonly string FilterSettingsPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AcuCleaner", "filters.xml");
+        private string UserSettingsPath 
+        {
+            get
+            {
+                var assembly = Assembly.GetAssembly(typeof(AcuManager));
+                var assemblyName = assembly?.GetName()?.Name;
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), assemblyName, $"{assemblyName}.xml");
+            }
+        }
 
         public AcuManager AcuManager { get; private set; }
 
@@ -111,19 +119,6 @@ namespace AcuCleaner.Shared
             _isLoadingFilterSettings = true;
             try
             {
-                textBoxOrganizationUrl.Text = Constants.OrganizationUrl;
-                _projectState.Updating = true;
-                comboBoxProject.ItemsSource = new[] { Constants.ProjectName };
-                comboBoxProject.SelectedIndex = 0;
-                _projectState.Updating = false;
-                comboBoxBranchName.Text = TrimBranchPrefix(Constants.BranchName);
-                _packagesBranch = AddBranchPrefix(comboBoxBranchName.Text);
-                _definitionState.Updating = true;
-                comboBoxDefinition.ItemsSource = new[] { new AzureDevOpsDefinition(Constants.FlexPackagingDefinitionId, Constants.FlexPackagingDefinitionName) };
-                comboBoxDefinition.SelectedIndex = 0;
-                _definitionState.Updating = false;
-                textBoxOutputFilePath.Text = Directory.GetCurrentDirectory();
-
                 datePicker.SelectedDate = DateTime.Today;
                 filterSettingsError = LoadFilterSettings();
             }
@@ -134,6 +129,8 @@ namespace AcuCleaner.Shared
 
             _progressHandler.Report("Ready");
             await RefreshAppList();
+            if (!string.IsNullOrWhiteSpace(textBoxOrganizationUrl.Text))
+                await RefreshProjectsAsync();
             if (filterSettingsError != null)
                 statusLabel.Text = filterSettingsError;
         }
@@ -154,12 +151,12 @@ namespace AcuCleaner.Shared
 
         private string? LoadFilterSettings()
         {
-            if (!File.Exists(FilterSettingsPath))
+            if (!File.Exists(UserSettingsPath))
                 return null;
 
             try
             {
-                var root = XDocument.Load(FilterSettingsPath).Root;
+                var root = XDocument.Load(UserSettingsPath).Root;
                 if (root == null)
                     return "Unable to load saved settings: the settings file is empty.";
 
@@ -450,6 +447,12 @@ namespace AcuCleaner.Shared
             if (!IsLoaded || _projectState.Loading)
                 return;
 
+            if (string.IsNullOrWhiteSpace(textBoxOrganizationUrl.Text))
+            {
+                statusLabel.Text = "Enter an organization URL to load projects.";
+                return;
+            }
+
             _projectState.Loading = true;
             projectsProgressBar.Visibility = Visibility.Visible;
             try
@@ -598,6 +601,12 @@ namespace AcuCleaner.Shared
             if (!IsLoaded || _definitionState.Loading)
                 return;
 
+            if (string.IsNullOrWhiteSpace(textBoxOrganizationUrl.Text) || string.IsNullOrWhiteSpace(_selectedProjectName))
+            {
+                statusLabel.Text = "Select an organization and project to load definitions.";
+                return;
+            }
+
             _definitionState.Loading = true;
             definitionsProgressBar.Visibility = Visibility.Visible;
             try
@@ -643,6 +652,12 @@ namespace AcuCleaner.Shared
             if (!IsLoaded || _branchState.Loading)
                 return;
 
+            if (string.IsNullOrWhiteSpace(textBoxOrganizationUrl.Text) || string.IsNullOrWhiteSpace(_selectedProjectName) || _selectedDefinitionId == 0)
+            {
+                statusLabel.Text = "Select an organization, project, and definition to load branches.";
+                return;
+            }
+
             _branchState.Loading = true;
             branchesProgressBar.Visibility = Visibility.Visible;
             try
@@ -683,9 +698,9 @@ namespace AcuCleaner.Shared
             if (!IsLoaded)
                 return;
 
-            if (_selectedDefinitionId == 0)
+            if (string.IsNullOrWhiteSpace(textBoxOrganizationUrl.Text) || string.IsNullOrWhiteSpace(_selectedProjectName) || _selectedDefinitionId == 0)
             {
-                statusLabel.Text = "Select a definition to list its packages.";
+                statusLabel.Text = "Select an organization, project, and definition to list packages.";
                 return;
             }
 
@@ -874,6 +889,28 @@ namespace AcuCleaner.Shared
             e.Handled = true;
         }
 
+        private void OrganizationUrl_Changed(object sender, TextChangedEventArgs e)
+        {
+            if (_isLoadingFilterSettings || !IsLoaded)
+                return;
+
+            _projectState.Loaded = false;
+            _projectState.Updating = true;
+            try
+            {
+                comboBoxProject.ItemsSource = null;
+                comboBoxProject.Text = string.Empty;
+            }
+            finally
+            {
+                _projectState.Updating = false;
+            }
+
+            _selectedProjectName = string.Empty;
+            ResetForProjectChange();
+            SaveUserSettings();
+        }
+
         private void AzureParameter_Changed(object sender, TextChangedEventArgs e) => SaveUserSettings();
 
         private void SaveUserSettings()
@@ -883,7 +920,7 @@ namespace AcuCleaner.Shared
 
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(FilterSettingsPath)!);
+                Directory.CreateDirectory(Path.GetDirectoryName(UserSettingsPath)!);
                 new XDocument(
                     new XElement("Filters",
                         GetFilterCheckBoxes().Select(checkBox =>
@@ -897,7 +934,7 @@ namespace AcuCleaner.Shared
                             new XElement("BranchName", comboBoxBranchName.Text),
                             new XElement("ArtifactName", textBoxArtifactName.Text),
                             new XElement("OutputFilePath", textBoxOutputFilePath.Text))))
-                    .Save(FilterSettingsPath);
+                    .Save(UserSettingsPath);
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
@@ -1223,6 +1260,12 @@ namespace AcuCleaner.Shared
                 }
                 else if (selectedTab?.Header?.ToString() == "Azure DevOps")
                 {
+                    if (string.IsNullOrWhiteSpace(textBoxOrganizationUrl.Text) || string.IsNullOrWhiteSpace(_selectedProjectName) || _selectedDefinitionId == 0)
+                    {
+                        statusLabel.Text = "Select an organization, project, and definition to load packages.";
+                        return;
+                    }
+
                     if (_allPackages.Count == 0)
                     {
                         try
