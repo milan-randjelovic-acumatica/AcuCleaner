@@ -37,17 +37,9 @@ namespace AcuCleaner.Shared
         private int _selectedDefinitionId;
         private string _packagesBranch = string.Empty;
         private readonly IProgress<string> _progressHandler;
-        private bool _isLoadingFilterSettings;
+        private bool _isLoadingUserSettings;
 
-        private string UserSettingsPath 
-        {
-            get
-            {
-                var assembly = Assembly.GetAssembly(typeof(AcuManager));
-                var assemblyName = assembly?.GetName()?.Name;
-                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), assemblyName, $"{assemblyName}.xml");
-            }
-        }
+        private string UserSettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), typeof(AcuManager).Name, $"UserSettings.xml");
 
         public AcuManager AcuManager { get; private set; }
 
@@ -115,25 +107,27 @@ namespace AcuCleaner.Shared
 
         private async void UserControl_Loaded(object sender, RoutedEventArgs e)
         {
-            string? filterSettingsError = null;
-            _isLoadingFilterSettings = true;
+            string? error = null;
+            _isLoadingUserSettings = true;
             try
             {
+                textBoxOutputFilePath.Text = GetDefaultDownloadFolder();
                 datePicker.SelectedDate = DateTime.Today;
-                filterSettingsError = LoadFilterSettings();
+                error = LoadUserSettings();
             }
             finally
             {
-                _isLoadingFilterSettings = false;
+                _isLoadingUserSettings = false;
             }
 
             _progressHandler.Report("Ready");
             await RefreshAppList();
-            if (!string.IsNullOrWhiteSpace(textBoxOrganizationUrl.Text))
-                await RefreshProjectsAsync();
-            if (filterSettingsError != null)
-                statusLabel.Text = filterSettingsError;
+            if (error != null)
+                statusLabel.Text = error;
         }
+
+        private static string GetDefaultDownloadFolder()
+            => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
         private IEnumerable<CheckBox> GetFilterCheckBoxes()
             => new[]
@@ -149,7 +143,7 @@ namespace AcuCleaner.Shared
                 checkBoxRegistry,
             };
 
-        private string? LoadFilterSettings()
+        private string? LoadUserSettings()
         {
             if (!File.Exists(UserSettingsPath))
                 return null;
@@ -891,7 +885,7 @@ namespace AcuCleaner.Shared
 
         private void OrganizationUrl_Changed(object sender, TextChangedEventArgs e)
         {
-            if (_isLoadingFilterSettings || !IsLoaded)
+            if (_isLoadingUserSettings || !IsLoaded)
                 return;
 
             _projectState.Loaded = false;
@@ -915,7 +909,7 @@ namespace AcuCleaner.Shared
 
         private void SaveUserSettings()
         {
-            if (_isLoadingFilterSettings || !IsLoaded)
+            if (_isLoadingUserSettings || !IsLoaded)
                 return;
 
             try
@@ -944,7 +938,7 @@ namespace AcuCleaner.Shared
 
         private async void Filter_Changed(object sender, RoutedEventArgs e)
         {
-            if (_isLoadingFilterSettings || !IsLoaded)
+            if (_isLoadingUserSettings || !IsLoaded)
                 return;
 
             await RefreshAppList();
@@ -953,7 +947,7 @@ namespace AcuCleaner.Shared
 
         private async void DatePicker_SelectedDateChanged(object? sender, SelectionChangedEventArgs e)
         {
-            if (_isLoadingFilterSettings || !IsLoaded)
+            if (_isLoadingUserSettings || !IsLoaded)
                 return;
 
             await RefreshAppList();
@@ -1260,9 +1254,20 @@ namespace AcuCleaner.Shared
                 }
                 else if (selectedTab?.Header?.ToString() == "Azure DevOps")
                 {
-                    if (string.IsNullOrWhiteSpace(textBoxOrganizationUrl.Text) || string.IsNullOrWhiteSpace(_selectedProjectName) || _selectedDefinitionId == 0)
+                    if (string.IsNullOrWhiteSpace(textBoxOrganizationUrl.Text))
                     {
-                        statusLabel.Text = "Select an organization, project, and definition to load packages.";
+                        statusLabel.Text = "Enter an organization URL to load projects.";
+                        return;
+                    }
+
+                    if (!_projectState.Loaded)
+                        await RefreshProjectsAsync();
+                    if (!_projectState.Loaded)
+                        return;
+
+                    if (string.IsNullOrWhiteSpace(_selectedProjectName) || _selectedDefinitionId == 0)
+                    {
+                        statusLabel.Text = "Select a project and definition to load packages.";
                         return;
                     }
 
