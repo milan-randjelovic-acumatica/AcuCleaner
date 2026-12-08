@@ -33,7 +33,7 @@ The solution also contains an AcuCleaner Visual Studio extension. When its VSIX 
 
 1. Start the app and wait for the instance list to load. Use **File > Refresh** (or **F5** in the extension) to scan again.
 2. Use **Older than** to set the latest installation date to include. The **Active/Inactive** and resource checkboxes control which matching entries appear. Changing filters refreshes the list.
-3. Select one or more rows. Double-click an instance name to open its local site in a browser; double-click a path, database, or registry location to open it in the associated Windows tool when supported.
+3. Select one or more rows. Double-click an instance name to open its local site in a browser (or right-click and choose **Open in Browser**); double-click a path, database, or registry location to open it in the associated Windows tool when supported.
 4. In **Cleanup**, choose which resource types to remove, then choose **Clean** to process selected rows. **Clean all** selects every row currently shown by the filters and processes those rows.
 5. Confirm the warning dialog and watch the status bar for progress or errors.
 
@@ -52,12 +52,34 @@ All cleanup categories are enabled by default. The list filters decide which ins
 
 ## Administrative tools
 
-From the **Tools** menu, select rows first, then choose an operation. Each operation asks for confirmation.
+Select one or more rows, then right-click the instance list and choose an operation from the context menu (or use its keyboard shortcut). Each operation asks for confirmation. Right-clicking a row that is not already selected selects it first; right-clicking a row within a multi-selection keeps the selection.
 
-- **Reset Password** sets the Acumatica default password for admin user in each selected instance database. It also changes the database's password-policy settings and disables scheduled automation and push notification hooks. Change the password promptly and use only on instances you administer.
-- **Enable Modern UI Switch** sets `EnableSiteMapSwitchUI=true` in the selected instance's `Web.config`.
-- **Extend Session Timeout** sets the session timeout to 1,440 minutes (one day) where a session-state setting exists in `Web.config`.
-- **Apply All Patches** performs all three operations above on the selected instances.
+- **Open in Browser** opens the local site of each selected instance.
+- **Reset Password** (Ctrl+R) sets the Acumatica default password for admin user in each selected instance database. It also changes the database's password-policy settings and disables scheduled automation and push notification hooks. Change the password promptly and use only on instances you administer.
+- **Enable Legacy UI** (Ctrl+L) sets `EnableLegacyUI=true` in the selected instance's `Web.config`.
+- **Enable Modern UI Switch** (Ctrl+M) sets `EnableSiteMapSwitchUI=true` in the selected instance's `Web.config`.
+- **Extend Session Timeout** (Ctrl+T) sets the session timeout to 1,440 minutes (one day) where a session-state setting exists in `Web.config`.
+- **Apply All Patches** (Ctrl+P) performs the four operations above (reset password, enable legacy UI, enable modern UI switch, extend session timeout) on the selected instances.
+
+## Azure DevOps packages
+
+The **Azure DevOps** tab lists builds of a packaging pipeline and downloads a build's artifact as a ZIP file, so you can get a package without opening the Azure DevOps portal.
+
+1. Open the **Azure DevOps** tab. The first time, AcuCleaner asks Azure for an access token through the Azure CLI:
+   - If the Azure CLI is not installed, AcuCleaner offers to download the official installer and runs it (approve the Windows prompt).
+   - If you are not signed in, a browser sign-in is started. Sign in with the account that has access to the organization.
+2. Pick a **Branch** from the drop-down (or type one). The list shows the builds of that branch, newest first, with build number, branch, status, and finish date. Use **Refresh** to reload the list, and the row's details toggle to see queue/start/finish times, who requested the build, the commit, and the source URL.
+3. Choose **Download** on a build. The artifact is saved as `<Artifact name>.zip` in the output folder. A download can be canceled by choosing the button again, and a partially downloaded file is deleted. Only one download runs at a time. Progress and errors appear in the status bar.
+
+Open **Additional settings** to change where builds come from:
+
+- **Organization URL** - the Azure DevOps organization, for example `https://dev.azure.com/<organization>`. It must be filled in before the tab can load projects.
+- **Project name** - the project that contains the pipeline. Type to filter, or open the drop-down to list the organization's projects.
+- **Definition** - the build pipeline to list builds from. Type to filter, or open the drop-down to list the project's pipelines.
+- **Artifact name** - the build artifact to download (default `xRPFlex`).
+- **Output folder** - where the ZIP is written (default: your `Downloads` folder). If you enter a path with a file name, that file name is used instead.
+
+Changing the organization or project clears the dependent lists (projects, definitions, branches, packages), which are reloaded when needed. The settings you enter are saved and restored the next time you start the app.
 
 ## Important safety notes
 
