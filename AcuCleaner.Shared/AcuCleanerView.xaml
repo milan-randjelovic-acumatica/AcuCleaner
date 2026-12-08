@@ -700,6 +700,7 @@
                                                             <Binding Path="CanDownload" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuCleanerView}}"/>
                                                             <Binding Path="Id"/>
                                                             <Binding Path="DownloadingBuildId" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuCleanerView}}"/>
+                                                            <Binding Path="Status"/>
                                                         </MultiBinding>
                                                     </Button.IsEnabled>
                                                     <Button.ToolTip>
@@ -707,6 +708,7 @@
                                                             <Binding Path="CanDownload" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuCleanerView}}"/>
                                                             <Binding Path="Id"/>
                                                             <Binding Path="DownloadingBuildId" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuCleanerView}}"/>
+                                                            <Binding Path="Status"/>
                                                         </MultiBinding>
                                                     </Button.ToolTip>
                                                 </Button>
