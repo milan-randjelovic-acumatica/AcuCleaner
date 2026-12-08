@@ -532,7 +532,7 @@
                                     </Grid.RowDefinitions>
 
                                     <TextBlock Grid.Row="0" Text="Organization URL" Style="{StaticResource DetailLabelStyle}"/>
-                                    <TextBox x:Name="textBoxOrganizationUrl" Grid.Row="0" Grid.Column="1" Margin="4,2" MinWidth="200"/>
+                                    <TextBox x:Name="textBoxOrganizationUrl" Grid.Row="0" Grid.Column="1" Margin="4,2" MinWidth="200" TextChanged="AzureParameter_Changed"/>
 
                                     <TextBlock Grid.Row="1" Text="Project name" Style="{StaticResource DetailLabelStyle}"/>
                                     <Grid Grid.Row="1" Grid.Column="1" Margin="4,2">
@@ -580,10 +580,10 @@
                                     </Grid>
 
                                     <TextBlock Grid.Row="3" Text="Artifact name" Style="{StaticResource DetailLabelStyle}"/>
-                                    <TextBox x:Name="textBoxArtifactName" Grid.Row="3" Grid.Column="1" Margin="4,2" MinWidth="200" Text="xRPFlex"/>
+                                    <TextBox x:Name="textBoxArtifactName" Grid.Row="3" Grid.Column="1" Margin="4,2" MinWidth="200" Text="xRPFlex" TextChanged="AzureParameter_Changed"/>
 
                                     <TextBlock Grid.Row="4" Text="Output folder" Style="{StaticResource DetailLabelStyle}"/>
-                                    <TextBox x:Name="textBoxOutputFilePath" Grid.Row="4" Grid.Column="1" Margin="4,2" MinWidth="200"/>
+                                    <TextBox x:Name="textBoxOutputFilePath" Grid.Row="4" Grid.Column="1" Margin="4,2" MinWidth="200" TextChanged="AzureParameter_Changed"/>
 
                                 </Grid>
                             </Expander>

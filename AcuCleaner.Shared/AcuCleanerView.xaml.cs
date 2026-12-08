@@ -4,11 +4,14 @@ using AcuCleaner.Services.Azure;
 using AcuCleaner.Services.Common;
 using Microsoft.TeamFoundation.Build.WebApi;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Xml;
+using System.Xml.Linq;
 
 namespace AcuCleaner.Shared
 {
@@ -33,6 +36,10 @@ namespace AcuCleaner.Shared
         private int _selectedDefinitionId = Constants.FlexPackagingDefinitionId;
         private string _packagesBranch = string.Empty;
         private readonly IProgress<string> _progressHandler;
+        private bool _isLoadingFilterSettings;
+
+        private static readonly string FilterSettingsPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AcuCleaner", "filters.xml");
 
         public AcuManager AcuManager { get; private set; }
 
@@ -100,22 +107,120 @@ namespace AcuCleaner.Shared
 
         private async void UserControl_Loaded(object sender, RoutedEventArgs e)
         {
-            textBoxOrganizationUrl.Text = Constants.OrganizationUrl;
-            _projectState.Updating = true;
-            comboBoxProject.ItemsSource = new[] { Constants.ProjectName };
-            comboBoxProject.SelectedIndex = 0;
-            _projectState.Updating = false;
-            comboBoxBranchName.Text = TrimBranchPrefix(Constants.BranchName);
-            _packagesBranch = AddBranchPrefix(comboBoxBranchName.Text);
-            _definitionState.Updating = true;
-            comboBoxDefinition.ItemsSource = new[] { new AzureDevOpsDefinition(Constants.FlexPackagingDefinitionId, Constants.FlexPackagingDefinitionName) };
-            comboBoxDefinition.SelectedIndex = 0;
-            _definitionState.Updating = false;
-            textBoxOutputFilePath.Text = Directory.GetCurrentDirectory();
+            string? filterSettingsError = null;
+            _isLoadingFilterSettings = true;
+            try
+            {
+                textBoxOrganizationUrl.Text = Constants.OrganizationUrl;
+                _projectState.Updating = true;
+                comboBoxProject.ItemsSource = new[] { Constants.ProjectName };
+                comboBoxProject.SelectedIndex = 0;
+                _projectState.Updating = false;
+                comboBoxBranchName.Text = TrimBranchPrefix(Constants.BranchName);
+                _packagesBranch = AddBranchPrefix(comboBoxBranchName.Text);
+                _definitionState.Updating = true;
+                comboBoxDefinition.ItemsSource = new[] { new AzureDevOpsDefinition(Constants.FlexPackagingDefinitionId, Constants.FlexPackagingDefinitionName) };
+                comboBoxDefinition.SelectedIndex = 0;
+                _definitionState.Updating = false;
+                textBoxOutputFilePath.Text = Directory.GetCurrentDirectory();
+
+                datePicker.SelectedDate = DateTime.Today;
+                filterSettingsError = LoadFilterSettings();
+            }
+            finally
+            {
+                _isLoadingFilterSettings = false;
+            }
 
             _progressHandler.Report("Ready");
+            await RefreshAppList();
+            if (filterSettingsError != null)
+                statusLabel.Text = filterSettingsError;
+        }
 
-            datePicker.SelectedDate = DateTime.Today;
+        private IEnumerable<CheckBox> GetFilterCheckBoxes()
+            => new[]
+            {
+                checkBoxActive,
+                checkBoxJunk,
+                checkBoxIISFiles,
+                checkBoxAspTmpFiles,
+                checkBoxSnapshots,
+                checkBoxCustomizations,
+                checkBoxBackups,
+                checkBoxDatabases,
+                checkBoxRegistry,
+            };
+
+        private string? LoadFilterSettings()
+        {
+            if (!File.Exists(FilterSettingsPath))
+                return null;
+
+            try
+            {
+                var root = XDocument.Load(FilterSettingsPath).Root;
+                if (root == null)
+                    return "Unable to load saved settings: the settings file is empty.";
+
+                foreach (var checkBox in GetFilterCheckBoxes())
+                {
+                    if (bool.TryParse(root.Element(checkBox.Name)?.Value, out var isChecked))
+                        checkBox.IsChecked = isChecked;
+                }
+
+                if (DateTime.TryParseExact(root.Element("CutoffDate")?.Value, "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var cutoffDate))
+                {
+                    datePicker.SelectedDate = cutoffDate;
+                }
+
+                LoadAzureDevOpsSettings(root.Element("AzureDevOps"));
+                return null;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is XmlException)
+            {
+                return $"Unable to load saved settings: {ex.Message}";
+            }
+        }
+
+        private void LoadAzureDevOpsSettings(XElement? settings)
+        {
+            if (settings == null)
+                return;
+
+            if (settings.Element("OrganizationUrl") is XElement organizationUrl)
+                textBoxOrganizationUrl.Text = organizationUrl.Value;
+            if (settings.Element("ProjectName") is XElement projectName && !string.IsNullOrWhiteSpace(projectName.Value))
+            {
+                _selectedProjectName = projectName.Value;
+                SelectProject(_selectedProjectName);
+            }
+            if (settings.Element("BranchName") is XElement branchName)
+            {
+                comboBoxBranchName.Text = branchName.Value;
+                _packagesBranch = AddBranchPrefix(branchName.Value);
+            }
+            if (settings.Element("ArtifactName") is XElement artifactName)
+                textBoxArtifactName.Text = artifactName.Value;
+            if (settings.Element("OutputFilePath") is XElement outputFilePath)
+                textBoxOutputFilePath.Text = outputFilePath.Value;
+
+            if (int.TryParse(settings.Element("FlexPackagingDefinitionId")?.Value, out var definitionId) && definitionId > 0)
+            {
+                _selectedDefinitionId = definitionId;
+                var definitionName = settings.Element("DefinitionName")?.Value ?? string.Empty;
+                _definitionState.Updating = true;
+                try
+                {
+                    comboBoxDefinition.ItemsSource = new[] { new AzureDevOpsDefinition(definitionId, definitionName) };
+                    comboBoxDefinition.SelectedIndex = 0;
+                }
+                finally
+                {
+                    _definitionState.Updating = false;
+                }
+            }
         }
 
         private async Task RefreshAppList()
@@ -197,10 +302,12 @@ namespace AcuCleaner.Shared
 
         private async Task RefreshPackagesOnBranchChangeAsync()
         {
-            if (!IsLoaded || _branchState.Updating || AddBranchPrefix(comboBoxBranchName.Text) == _packagesBranch)
+            if (!IsLoaded || _branchState.Updating)
                 return;
 
-            await RefreshPackagesList();
+            SaveUserSettings();
+            if (AddBranchPrefix(comboBoxBranchName.Text) != _packagesBranch)
+                await RefreshPackagesList();
         }
 
         private async void ComboBoxProject_DropDownOpened(object sender, EventArgs e)
@@ -221,6 +328,7 @@ namespace AcuCleaner.Shared
                 return;
 
             _selectedProjectName = project;
+            SaveUserSettings();
             ResetForProjectChange();
         }
 
@@ -310,6 +418,7 @@ namespace AcuCleaner.Shared
 
             // Anything typed that was not picked is discarded in favor of the current project.
             SelectProject(_selectedProjectName);
+            SaveUserSettings();
         }
 
         private void ClearProjectFilter()
@@ -392,6 +501,7 @@ namespace AcuCleaner.Shared
                 return;
 
             _selectedDefinitionId = definition.Id;
+            SaveUserSettings();
 
             // The branch list belongs to the definition's repository.
             _branchState.Loaded = false;
@@ -764,9 +874,54 @@ namespace AcuCleaner.Shared
             e.Handled = true;
         }
 
-        private async void Filter_Changed(object sender, RoutedEventArgs e) => await RefreshAppList();
+        private void AzureParameter_Changed(object sender, TextChangedEventArgs e) => SaveUserSettings();
 
-        private async void DatePicker_SelectedDateChanged(object? sender, SelectionChangedEventArgs e) => await RefreshAppList();
+        private void SaveUserSettings()
+        {
+            if (_isLoadingFilterSettings || !IsLoaded)
+                return;
+
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilterSettingsPath)!);
+                new XDocument(
+                    new XElement("Filters",
+                        GetFilterCheckBoxes().Select(checkBox =>
+                            new XElement(checkBox.Name, checkBox.IsChecked == true)),
+                        new XElement("CutoffDate", datePicker.SelectedDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty),
+                        new XElement("AzureDevOps",
+                            new XElement("OrganizationUrl", textBoxOrganizationUrl.Text),
+                            new XElement("ProjectName", _selectedProjectName),
+                            new XElement("FlexPackagingDefinitionId", _selectedDefinitionId),
+                            new XElement("DefinitionName", comboBoxDefinition.Text),
+                            new XElement("BranchName", comboBoxBranchName.Text),
+                            new XElement("ArtifactName", textBoxArtifactName.Text),
+                            new XElement("OutputFilePath", textBoxOutputFilePath.Text))))
+                    .Save(FilterSettingsPath);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                statusLabel.Text = $"Unable to save settings: {ex.Message}";
+            }
+        }
+
+        private async void Filter_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_isLoadingFilterSettings || !IsLoaded)
+                return;
+
+            await RefreshAppList();
+            SaveUserSettings();
+        }
+
+        private async void DatePicker_SelectedDateChanged(object? sender, SelectionChangedEventArgs e)
+        {
+            if (_isLoadingFilterSettings || !IsLoaded)
+                return;
+
+            await RefreshAppList();
+            SaveUserSettings();
+        }
 
         private CancellationTokenSource? _cleanCts;
 
