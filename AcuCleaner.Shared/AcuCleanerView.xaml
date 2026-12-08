@@ -701,6 +701,7 @@
                                                             <Binding Path="Id"/>
                                                             <Binding Path="DownloadingBuildId" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuCleanerView}}"/>
                                                             <Binding Path="Status"/>
+                                                            <Binding Path="Result"/>
                                                         </MultiBinding>
                                                     </Button.IsEnabled>
                                                     <Button.ToolTip>
@@ -709,6 +710,7 @@
                                                             <Binding Path="Id"/>
                                                             <Binding Path="DownloadingBuildId" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuCleanerView}}"/>
                                                             <Binding Path="Status"/>
+                                                            <Binding Path="Result"/>
                                                         </MultiBinding>
                                                     </Button.ToolTip>
                                                 </Button>
