@@ -1,6 +1,7 @@
 using AcuTools.Models;
 using AcuTools.Services.Azure;
 using System.IO.Compression;
+using System.Reflection;
 
 namespace UnitTests
 {
@@ -34,7 +35,7 @@ namespace UnitTests
                     entry.WriteByte(1);
                 }
 
-                Assert.IsTrue(AzureDevOpsManager.IsValidZipFile(path));
+                Assert.IsTrue(IsValidZipFile(path));
             }
             finally
             {
@@ -50,7 +51,7 @@ namespace UnitTests
             {
                 File.WriteAllText(path, "not a zip file");
 
-                Assert.IsFalse(AzureDevOpsManager.IsValidZipFile(path));
+                Assert.IsFalse(IsValidZipFile(path));
             }
             finally
             {
@@ -68,12 +69,19 @@ namespace UnitTests
                 {
                 }
 
-                Assert.IsFalse(AzureDevOpsManager.IsValidZipFile(path));
+                Assert.IsFalse(IsValidZipFile(path));
             }
             finally
             {
                 File.Delete(path);
             }
+        }
+
+        private static bool IsValidZipFile(string path)
+        {
+            var manager = new AzureDevOpsManager(new Progress<string>());
+            var method = typeof(AzureDevOpsManager).GetMethod("IsValidZipFile", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            return (bool)method.Invoke(manager, new object[] { path })!;
         }
     }
 }

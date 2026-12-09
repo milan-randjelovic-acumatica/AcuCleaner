@@ -233,7 +233,7 @@ namespace AcuTools.Services.Azure
             }
         }
 
-        internal static bool IsValidZipFile(string path)
+        private bool IsValidZipFile(string path)
         {
             try
             {
