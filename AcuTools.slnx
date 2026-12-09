@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="AcuTools.Services/AcuTools.Services.csproj" Id="2a41ecd8-3055-4554-9cf8-1fcb4310701f" />
+  <Project Path="AcuTools.Shared/AcuTools.Shared.csproj" />
+  <Project Path="AcuToolsVSExtension/AcuToolsVSExtension.csproj" Id="ef794050-de5c-4f12-bd1b-0301ee3350a5">
+    <Deploy />
+  </Project>
+  <Project Path="AcuToolsWPF/AcuToolsWPF.csproj" Id="597600cd-640a-4ef5-98e8-b71bcbd26662" />
+  <Project Path="UnitTests/AcuTools.UnitTests.csproj" />
+</Solution>

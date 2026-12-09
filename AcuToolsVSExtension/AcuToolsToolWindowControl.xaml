@@ -1,0 +1,18 @@
+<UserControl x:Class="AcuToolsVSExtension.AcuToolsToolWindowControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:AcuTools.Shared;assembly=AcuTools.Shared">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/AcuTools.Shared;component/Themes/VsTheme.xaml"/>
+                <ResourceDictionary Source="/AcuTools.Shared;component/Themes/ViewMetrics.Compact.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- The Vs* brushes and the card/system brushes are created from the active Visual Studio theme in the code-behind. -->
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Background="{DynamicResource VsBackgroundBrush}" TextElement.Foreground="{DynamicResource VsForegroundBrush}" TextElement.FontSize="12">
+        <ui:AcuToolsView x:Name="view"/>
+    </Grid>
+</UserControl>

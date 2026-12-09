@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>14</LangVersion>
+
+    <!-- VSIX settings -->
+    <VSSDKBuildToolsAutoSetup>true</VSSDKBuildToolsAutoSetup>
+    <GeneratePkgDefFile>true</GeneratePkgDefFile>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>acumatica.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="acumatica.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectCapability Include="CreateVsixContainer" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- VSCT command table -->
+    <VSCTCompile Include="AcuToolsPackage.vsct">
+      <ResourceName>Menus.ctmenu</ResourceName>
+      <SubType>Designer</SubType>
+    </VSCTCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="17.14.40265" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="18.9.820" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AcuTools.Shared\AcuTools.Shared.csproj" />
+    <ProjectReference Include="..\AcuTools.Services\AcuTools.Services.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- AcuTools tool window content -->
+    <Compile Update="AcuToolsToolWindowControl.xaml.cs">
+      <DependentUpon>AcuToolsToolWindowControl.xaml</DependentUpon>
+    </Compile>
+  </ItemGroup>
+</Project>

@@ -1,6 +1,6 @@
-using AcuCleaner.Models;
-using AcuCleaner.Services;
-using AcuCleaner.Services.Common;
+using AcuTools.Models;
+using AcuTools.Services;
+using AcuTools.Services.Common;
 
 namespace UnitTests
 {

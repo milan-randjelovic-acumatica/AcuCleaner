@@ -1,0 +1,144 @@
+name: AcuTools WPF
+
+on:
+  push:
+    branches: [master]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and publish Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compute version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if ($env:REF_TYPE -eq 'tag') {
+            if ($env:REF_NAME -cnotmatch '^v((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$') {
+              throw "Tag '$env:REF_NAME' is not in vX.Y.Z format"
+            }
+            $version = $Matches[1]
+          } else {
+            $version = "0.0.$env:RUN_NUMBER"
+          }
+          $assemblyVersion = $null
+          if (-not [version]::TryParse("$version.0", [ref]$assemblyVersion) -or
+              $assemblyVersion.Major -gt 65534 -or $assemblyVersion.Minor -gt 65534 -or $assemblyVersion.Build -gt 65534) {
+            throw "Version '$version' must have components between 0 and 65534"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Version: $version"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore AcuToolsWPF/AcuToolsWPF.csproj --runtime win-x64 -p:Configuration=Release
+
+      - name: Build
+        run: dotnet build AcuToolsWPF/AcuToolsWPF.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded -p:Version=${{ steps.version.outputs.version }} -p:AssemblyVersion=${{ steps.version.outputs.version }}.0 -p:FileVersion=${{ steps.version.outputs.version }}.0
+
+      - name: Publish
+        run: dotnet publish AcuToolsWPF/AcuToolsWPF.csproj --configuration Release --runtime win-x64 --self-contained true --no-build --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded --output artifacts/AcuToolsWPF-win-x64
+
+      - name: Verify publish output
+        run: |
+          $publishDirectory = 'artifacts/AcuToolsWPF-win-x64'
+          $executable = Join-Path $publishDirectory 'AcuTools.exe'
+          if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
+            throw 'Missing publish file: AcuTools.exe'
+          }
+          $files = @(Get-ChildItem -LiteralPath $publishDirectory -File -Recurse -Force)
+          if ($files.Count -ne 1 -or $files[0].Length -eq 0) {
+            throw "Expected a single non-empty AcuTools.exe; found: $($files.Name -join ', ')"
+          }
+
+      - name: Upload Windows x64 application
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: AcuToolsWPF-win-x64
+          path: artifacts/AcuToolsWPF-win-x64/AcuTools.exe
+          if-no-files-found: error
+          include-hidden-files: true
+          overwrite: true
+
+  release:
+    name: Release Windows x64
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Download published application
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: AcuToolsWPF-win-x64
+          path: artifacts/AcuToolsWPF-win-x64
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          $asset = 'artifacts/AcuToolsWPF-win-x64/AcuTools.exe'
+
+          $tagInfo = gh api "repos/$env:GH_REPO/git/ref/tags/$tag" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to verify release tag' }
+          $object = $tagInfo.object
+          while ($object.type -eq 'tag') {
+            $tagInfo = gh api "repos/$env:GH_REPO/git/tags/$($object.sha)" | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw 'Unable to resolve annotated release tag' }
+            $object = $tagInfo.object
+          }
+          if ($object.type -ne 'commit' -or $object.sha -ne $env:RELEASE_SHA) {
+            throw "Tag $tag does not point to this workflow's commit; refusing to publish"
+          }
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --verify-tag --target $env:RELEASE_SHA --title "AcuTools $tag" --generate-notes
+            if ($LASTEXITCODE -ne 0) {
+              # The sibling workflow may have created the release concurrently.
+              gh release view $tag *> $null
+              if ($LASTEXITCODE -ne 0) { throw 'Unable to create release' }
+            }
+          }
+          gh release upload $tag $asset --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to upload release asset' }

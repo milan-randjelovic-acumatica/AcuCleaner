@@ -1,0 +1,32 @@
+<UserControl x:Class="AcuTools.Shared.PaginationBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,1,0,0"
+            Padding="0,8,0,0"
+            Margin="0,4,0,0">
+        <DockPanel LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Rows per page:"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                <ComboBox x:Name="pageSizeComboBox"
+                          Margin="6,0,0,0"
+                          MinWidth="60"
+                          SelectionChanged="PageSizeComboBox_SelectionChanged"/>
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="rangeLabel"
+                           VerticalAlignment="Center"
+                           Margin="0,0,12,0"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                <Button x:Name="firstButton" Content="&#xAB;" MinWidth="28" Padding="6,2" ToolTip="First page" Click="FirstButton_Click"/>
+                <Button x:Name="previousButton" Content="&#x2039;" MinWidth="28" Padding="6,2" Margin="4,0,0,0" ToolTip="Previous page" Click="PreviousButton_Click"/>
+                <TextBlock x:Name="pageLabel" VerticalAlignment="Center" Margin="10,0"/>
+                <Button x:Name="nextButton" Content="&#x203A;" MinWidth="28" Padding="6,2" ToolTip="Next page" Click="NextButton_Click"/>
+                <Button x:Name="lastButton" Content="&#xBB;" MinWidth="28" Padding="6,2" Margin="4,0,0,0" ToolTip="Last page" Click="LastButton_Click"/>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</UserControl>

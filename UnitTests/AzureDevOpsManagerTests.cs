@@ -1,5 +1,5 @@
-﻿using AcuCleaner.Models;
-using AcuCleaner.Services.Azure;
+using AcuTools.Models;
+using AcuTools.Services.Azure;
 
 namespace UnitTests
 {

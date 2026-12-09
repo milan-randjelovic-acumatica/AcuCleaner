@@ -1,8 +1,8 @@
-using AcuCleaner.Services;
-using AcuCleaner.Services.Common;
-using AcuCleaner.Services.Database;
-using AcuCleaner.Services.IIS;
-using AcuCleaner.Services.Registry;
+using AcuTools.Services;
+using AcuTools.Services.Common;
+using AcuTools.Services.Database;
+using AcuTools.Services.IIS;
+using AcuTools.Services.Registry;
 
 namespace UnitTests
 {

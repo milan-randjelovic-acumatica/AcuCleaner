@@ -1,5 +1,5 @@
-using AcuCleaner.Models;
-using AcuCleaner.Services.Common;
+using AcuTools.Models;
+using AcuTools.Services.Common;
 
 namespace UnitTests
 {
@@ -21,7 +21,7 @@ namespace UnitTests
 
         public TempDirectory()
         {
-            Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "AcuCleanerTests_" + Guid.NewGuid().ToString("N"));
+            Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "AcuToolsTests_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Path);
         }
 
