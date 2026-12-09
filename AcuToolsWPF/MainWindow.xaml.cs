@@ -94,20 +94,10 @@ namespace AcuToolsWPF
         public Assembly HostAssembly => Assembly.GetExecutingAssembly();
 
         public bool Confirm(string message, string title)
-        {
-            var result = MessageBox.Show(
-                this,
-                message,
-                title,
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning,
-                MessageBoxResult.No);
-
-            return result == MessageBoxResult.Yes;
-        }
+            => ThemedMessageBox.Confirm(this, message, title);
 
         public void ShowMessage(string message, string title)
-            => MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Information);
+            => ThemedMessageBox.Inform(this, message, title);
 
         // Window-level shortcuts must work even when focus is outside the view.
         private void Window_KeyDown(object sender, KeyEventArgs e) => view.HandleKeyDown(sender, e);
