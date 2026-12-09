@@ -5,6 +5,7 @@ using Microsoft.TeamFoundation.Core.WebApi;
 using Microsoft.TeamFoundation.SourceControl.WebApi;
 using Microsoft.VisualStudio.Services.Client;
 using Microsoft.VisualStudio.Services.WebApi;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Net.Http.Headers;
 
@@ -211,6 +212,14 @@ namespace AcuTools.Services.Azure
                         }
                     }
                 }
+
+                if (!IsValidZipFile(outputFilePath))
+                {
+                    DeletePartialFile(outputFilePath);
+                    _progressHandler?.Report("Warning: the downloaded package is not a valid ZIP file and was removed.");
+                    return;
+                }
+
                 _progressHandler?.Report($"Package downloaded successfully to {outputFilePath}");
             }
             catch (Exception) when (cancellationToken.IsCancellationRequested)
@@ -221,6 +230,25 @@ namespace AcuTools.Services.Azure
             catch (Exception exception)
             {
                 _progressHandler?.Report($"Failed to download package: {exception.Message}");
+            }
+        }
+
+        internal static bool IsValidZipFile(string path)
+        {
+            try
+            {
+                using (var archive = ZipFile.OpenRead(path))
+                {
+                    return archive.Entries.Count > 0;
+                }
+            }
+            catch (InvalidDataException)
+            {
+                return false;
+            }
+            catch (IOException)
+            {
+                return false;
             }
         }
 

@@ -1,5 +1,6 @@
 using AcuTools.Models;
 using AcuTools.Services.Azure;
+using System.IO.Compression;
 
 namespace UnitTests
 {
@@ -19,6 +20,60 @@ namespace UnitTests
             };
             var manager = new AzureDevOpsManager(new Progress<string>(message => { }));
             await manager.GetBuildsAsync(parameters);
+        }
+
+        [TestMethod]
+        public void IsValidZipFile_ValidArchive_ReturnsTrue()
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.zip");
+            try
+            {
+                using (var archive = ZipFile.Open(path, ZipArchiveMode.Create))
+                {
+                    using var entry = archive.CreateEntry("package.txt").Open();
+                    entry.WriteByte(1);
+                }
+
+                Assert.IsTrue(AzureDevOpsManager.IsValidZipFile(path));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void IsValidZipFile_CorruptArchive_ReturnsFalse()
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.zip");
+            try
+            {
+                File.WriteAllText(path, "not a zip file");
+
+                Assert.IsFalse(AzureDevOpsManager.IsValidZipFile(path));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void IsValidZipFile_EmptyArchive_ReturnsFalse()
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.zip");
+            try
+            {
+                using (ZipFile.Open(path, ZipArchiveMode.Create))
+                {
+                }
+
+                Assert.IsFalse(AzureDevOpsManager.IsValidZipFile(path));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
         }
     }
 }
