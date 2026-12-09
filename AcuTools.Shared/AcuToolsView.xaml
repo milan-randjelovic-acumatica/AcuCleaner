@@ -67,13 +67,7 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Margin" Value="0,2"/>
         </Style>
-        <Style x:Key="DetailOpenButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Content" Value="Open in Explorer"/>
-            <Setter Property="Margin" Value="8,2,4,2"/>
-            <Setter Property="Padding" Value="10,2"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <EventSetter Event="Click" Handler="DetailOpen_Click"/>
-        </Style>
+        <!-- The detail "Open" buttons set their properties directly: a Style with BasedOn="{StaticResource {x:Type Button}}" would not see the host's button style. -->
 
         <Style x:Key="CardStyle" TargetType="{x:Type Border}">
             <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
@@ -105,6 +99,8 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Focusable" Value="False"/>
+            <!-- The row height is applied to the cells: a MinHeight on the row also counts the row details, so an expanded row would shrink. -->
+            <Setter Property="MinHeight" Value="{DynamicResource AcuRowHeight}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type DataGridCell}">
@@ -185,13 +181,14 @@
 
                             <DockPanel Margin="{DynamicResource AcuCardTitleMargin}">
                                 <Button DockPanel.Dock="Right"
-                                            Padding="14,6"
+                                            Padding="{DynamicResource AcuRefreshButtonPadding}"
+                                            Height="{DynamicResource AcuInlineButtonHeight}"
                                             VerticalAlignment="Center"
                                             ToolTip="Refresh the instances list"
                                             Click="ButtonRefreshInstances_Click">
                                         <StackPanel Orientation="Horizontal">
-                                            <Image Style="{StaticResource CellIconStyle}" Width="20" Height="20" Margin="2,0,6,0" Source="/AcuTools.Shared;component/Images/refresh.png" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                            <TextBlock Text="Refresh" FontSize="14" VerticalAlignment="Center"/>
+                                            <Image Style="{StaticResource CellIconStyle}" Width="{DynamicResource AcuRefreshIconSize}" Height="{DynamicResource AcuRefreshIconSize}" Margin="{DynamicResource AcuRefreshIconMargin}" Source="/AcuTools.Shared;component/Images/refresh.png" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            <TextBlock Text="Refresh" FontSize="{DynamicResource AcuRefreshFontSize}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                                 <StackPanel Orientation="Horizontal">
@@ -245,8 +242,6 @@
                                 </DataGrid.ContextMenu>
                                 <DataGrid.RowStyle>
                                     <Style TargetType="{x:Type DataGridRow}" BasedOn="{StaticResource {x:Type DataGridRow}}">
-                                        <!-- A fixed Height would clip the row details, so the row height is a minimum. -->
-                                        <Setter Property="MinHeight" Value="{DynamicResource AcuRowHeight}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Active}" Value="False">
                                                 <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
@@ -336,7 +331,7 @@
                                                                                                     <DockPanel Grid.Row="0" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
                                                                                                         <TextBlock Text="{Binding Path}" Style="{StaticResource CellTextStyle}"/>
                                                                                                     </DockPanel>
-                                                                                                    <Button Grid.Row="0" Grid.Column="2" Tag="Path" Style="{StaticResource DetailOpenButtonStyle}"/>
+                                                                                                    <Button Grid.Row="0" Grid.Column="2" Tag="Path" Content="Open in Explorer" Margin="8,2,4,2" Padding="10,2" Height="{DynamicResource AcuInlineButtonHeight}" VerticalAlignment="Center" Click="DetailOpen_Click"/>
 
                                                 <StackPanel Grid.Row="1" Orientation="Horizontal">
                                                                                                         <Image Style="{StaticResource CellIconStyle}" Source="/AcuTools.Shared;component/Images/folder.png"/>
@@ -345,7 +340,7 @@
                                                                                                     <DockPanel Grid.Row="1" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
                                                                                                         <TextBlock Text="{Binding AspTempFilesPath}" Style="{StaticResource CellTextStyle}"/>
                                                                                                     </DockPanel>
-                                                                                                    <Button Grid.Row="1" Grid.Column="2" Tag="AspTempFilesPath" Style="{StaticResource DetailOpenButtonStyle}"/>
+                                                                                                    <Button Grid.Row="1" Grid.Column="2" Tag="AspTempFilesPath" Content="Open in Explorer" Margin="8,2,4,2" Padding="10,2" Height="{DynamicResource AcuInlineButtonHeight}" VerticalAlignment="Center" Click="DetailOpen_Click"/>
 
                                                 <StackPanel Grid.Row="2" Orientation="Horizontal">
                                                                                                         <Image Style="{StaticResource CellIconStyle}" Source="/AcuTools.Shared;component/Images/folder.png"/>
@@ -354,7 +349,7 @@
                                                                                                     <DockPanel Grid.Row="2" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
                                                                                                         <TextBlock Text="{Binding CustomizationPath}" Style="{StaticResource CellTextStyle}"/>
                                                                                                     </DockPanel>
-                                                                                                    <Button Grid.Row="2" Grid.Column="2" Tag="CustomizationPath" Style="{StaticResource DetailOpenButtonStyle}"/>
+                                                                                                    <Button Grid.Row="2" Grid.Column="2" Tag="CustomizationPath" Content="Open in Explorer" Margin="8,2,4,2" Padding="10,2" Height="{DynamicResource AcuInlineButtonHeight}" VerticalAlignment="Center" Click="DetailOpen_Click"/>
 
                                                 <StackPanel Grid.Row="3" Orientation="Horizontal">
                                                                                                         <Image Style="{StaticResource CellIconStyle}" Source="/AcuTools.Shared;component/Images/folder.png"/>
@@ -363,7 +358,7 @@
                                                                                                     <DockPanel Grid.Row="3" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
                                                                                                         <TextBlock Text="{Binding BackupPath}" Style="{StaticResource CellTextStyle}"/>
                                                                                                     </DockPanel>
-                                                                                                    <Button Grid.Row="3" Grid.Column="2" Tag="BackupPath" Style="{StaticResource DetailOpenButtonStyle}"/>
+                                                                                                    <Button Grid.Row="3" Grid.Column="2" Tag="BackupPath" Content="Open in Explorer" Margin="8,2,4,2" Padding="10,2" Height="{DynamicResource AcuInlineButtonHeight}" VerticalAlignment="Center" Click="DetailOpen_Click"/>
 
                                                 <StackPanel Grid.Row="4" Orientation="Horizontal">
                                                                                                         <Image Style="{StaticResource CellIconStyle}" Source="/AcuTools.Shared;component/Images/folder.png"/>
@@ -372,7 +367,7 @@
                                                                                                     <DockPanel Grid.Row="4" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
                                                                                                         <TextBlock Text="{Binding SnapshotPath}" Style="{StaticResource CellTextStyle}"/>
                                                                                                     </DockPanel>
-                                                                                                    <Button Grid.Row="4" Grid.Column="2" Tag="SnapshotPath" Style="{StaticResource DetailOpenButtonStyle}"/>
+                                                                                                    <Button Grid.Row="4" Grid.Column="2" Tag="SnapshotPath" Content="Open in Explorer" Margin="8,2,4,2" Padding="10,2" Height="{DynamicResource AcuInlineButtonHeight}" VerticalAlignment="Center" Click="DetailOpen_Click"/>
 
                                                 <StackPanel Grid.Row="5" Orientation="Horizontal">
                                                     <Image Style="{StaticResource CellIconStyle}" Source="/AcuTools.Shared;component/Images/database.png"/>
@@ -389,7 +384,7 @@
                                                                                                     <DockPanel Grid.Row="6" Grid.Column="1" Style="{StaticResource DetailValueStyle}">
                                                                                                         <TextBlock Text="{Binding RegistryPath}" Style="{StaticResource CellTextStyle}"/>
                                                                                                     </DockPanel>
-                                                                                                    <Button Grid.Row="6" Grid.Column="2" Tag="RegistryPath" Style="{StaticResource DetailOpenButtonStyle}"/>
+                                                                                                    <Button Grid.Row="6" Grid.Column="2" Tag="RegistryPath" Content="Open in Explorer" Margin="8,2,4,2" Padding="10,2" Height="{DynamicResource AcuInlineButtonHeight}" VerticalAlignment="Center" Click="DetailOpen_Click"/>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
@@ -511,13 +506,14 @@
                             </Grid.RowDefinitions>
                             <DockPanel Margin="{DynamicResource AcuCardTitleMargin}">
                                 <Button DockPanel.Dock="Right"
-                                            Padding="14,6"
+                                            Padding="{DynamicResource AcuRefreshButtonPadding}"
+                                            Height="{DynamicResource AcuInlineButtonHeight}"
                                             VerticalAlignment="Center"
                                             ToolTip="Refresh the packages list"
                                             Click="ButtonRefreshPackages_Click">
                                         <StackPanel Orientation="Horizontal">
-                                            <Image Style="{StaticResource CellIconStyle}" Width="20" Height="20" Margin="2,0,6,0" Source="/AcuTools.Shared;component/Images/refresh.png" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                            <TextBlock Text="Refresh" FontSize="14" VerticalAlignment="Center"/>
+                                            <Image Style="{StaticResource CellIconStyle}" Width="{DynamicResource AcuRefreshIconSize}" Height="{DynamicResource AcuRefreshIconSize}" Margin="{DynamicResource AcuRefreshIconMargin}" Source="/AcuTools.Shared;component/Images/refresh.png" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            <TextBlock Text="Refresh" FontSize="{DynamicResource AcuRefreshFontSize}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                                 <StackPanel Orientation="Horizontal">
@@ -655,7 +651,6 @@
                                 </DataGrid.ContextMenu>
                                 <DataGrid.RowStyle>
                                     <Style TargetType="{x:Type DataGridRow}" BasedOn="{StaticResource {x:Type DataGridRow}}">
-                                        <Setter Property="MinHeight" Value="{DynamicResource AcuRowHeight}"/>
                                         <Style.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
@@ -705,6 +700,7 @@
                                                         Margin="4,2"
                                                         Padding="10,0"
                                                         MinWidth="100"
+                                                        Height="{DynamicResource AcuInlineButtonHeight}"
                                                         VerticalAlignment="Stretch"
                                                         VerticalContentAlignment="Center"
                                                         HorizontalContentAlignment="Center"

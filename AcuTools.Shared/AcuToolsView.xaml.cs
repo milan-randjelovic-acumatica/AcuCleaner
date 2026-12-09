@@ -160,12 +160,6 @@ namespace AcuTools.Shared
                         checkBox.IsChecked = isChecked;
                 }
 
-                if (DateTime.TryParseExact(root.Element("CutoffDate")?.Value, "yyyy-MM-dd",
-                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var cutoffDate))
-                {
-                    datePicker.SelectedDate = cutoffDate;
-                }
-
                 LoadAzureDevOpsSettings(root.Element("AzureDevOps"));
                 return null;
             }
@@ -917,7 +911,6 @@ namespace AcuTools.Shared
                     new XElement("Filters",
                         GetFilterCheckBoxes().Select(checkBox =>
                             new XElement(checkBox.Name, checkBox.IsChecked == true)),
-                        new XElement("CutoffDate", datePicker.SelectedDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty),
                         new XElement("AzureDevOps",
                             new XElement("OrganizationUrl", textBoxOrganizationUrl.Text),
                             new XElement("ProjectName", _selectedProjectName),

@@ -15,4 +15,10 @@
     <sys:Double x:Key="AcuButtonHeight">32</sys:Double>
     <sys:Double x:Key="AcuRowHeight">34</sys:Double>
     <sys:Double x:Key="AcuRightPanelWidth">290</sys:Double>
+    <Thickness x:Key="AcuRefreshButtonPadding">14,6</Thickness>
+    <sys:Double x:Key="AcuRefreshIconSize">20</sys:Double>
+    <sys:Double x:Key="AcuRefreshFontSize">14</sys:Double>
+    <!-- NaN = automatic height -->
+    <sys:Double x:Key="AcuInlineButtonHeight">NaN</sys:Double>
+    <Thickness x:Key="AcuRefreshIconMargin">2,0,6,0</Thickness>
 </ResourceDictionary>
