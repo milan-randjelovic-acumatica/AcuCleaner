@@ -145,6 +145,7 @@
             <!-- Empty by default; hosts that want options populate it and make it visible. -->
             <MenuItem x:Name="optionsMenuItem" Header="Options" Visibility="Collapsed"/>
             <MenuItem Header="Help">
+                <MenuItem Header="Check for updates" Click="CheckForUpdatesMenuItem_Click"/>
                 <MenuItem Header="About" InputGestureText="F1" Click="AboutMenuItem_Click"/>
             </MenuItem>
         </Menu>

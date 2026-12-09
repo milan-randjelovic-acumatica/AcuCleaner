@@ -2,6 +2,7 @@ using AcuTools.Models;
 using AcuTools.Services;
 using AcuTools.Services.Azure;
 using AcuTools.Services.Common;
+using AcuTools.Services.Updates;
 using Microsoft.TeamFoundation.Build.WebApi;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -120,7 +121,12 @@ namespace AcuTools.Shared
                 _isLoadingUserSettings = false;
             }
 
-            _progressHandler.Report("Ready");
+            if (!_startupUpdateCheckDone)
+            {
+                _startupUpdateCheckDone = true;
+                await CheckForUpdatesAsync(silent: true);
+            }
+
             await RefreshAppList();
             if (error != null)
                 statusLabel.Text = error;
@@ -1266,6 +1272,53 @@ namespace AcuTools.Shared
         private void AboutMenuItem_Click(object sender, RoutedEventArgs e)
         {
             ShowAbout();
+        }
+
+        private readonly UpdateService _updateService = new UpdateService();
+        private bool _startupUpdateCheckDone;
+
+        private async void CheckForUpdatesMenuItem_Click(object sender, RoutedEventArgs e)
+            => await CheckForUpdatesAsync(silent: false);
+
+        /// <param name="silent">When true (startup check), only a newly available version is reported; everything else, including failures, is ignored.</param>
+        private async Task CheckForUpdatesAsync(bool silent)
+        {
+            const string title = "Check for updates";
+
+            try
+            {
+                var assembly = Host?.HostAssembly ?? System.Reflection.Assembly.GetExecutingAssembly();
+                var currentText = System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location).FileVersion;
+
+                var result = await _updateService.CheckForUpdatesAsync(currentText);
+
+                switch (result.Status)
+                {
+                    case UpdateCheckStatus.LatestVersionUnknown:
+                        if (!silent)
+                            Host?.ShowMessage("Could not determine the latest version.", title);
+                        break;
+                    case UpdateCheckStatus.VersionsNotComparable:
+                        if (!silent)
+                            Host?.ShowMessage($"Latest release: {result.LatestTag}\nCurrent version: {currentText}\n\n{UpdateService.ReleasesPageUrl}", title);
+                        break;
+                    case UpdateCheckStatus.UpToDate:
+                        if (!silent)
+                            Host?.ShowMessage($"You are using the latest version ({currentText}).", title);
+                        break;
+                    case UpdateCheckStatus.UpdateAvailable:
+                        if (Host != null && Host.Confirm($"A new version is available: {result.LatestTag}\nCurrent version: {currentText}\n\nDo you want to download the latest updates?", title))
+                        {
+                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(UpdateService.LatestReleaseUrl) { UseShellExecute = true });
+                        }
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!silent)
+                    Host?.ShowMessage($"Could not check for updates.\n{ex.Message}", title);
+            }
         }
 
         private void ShowAbout()
