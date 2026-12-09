@@ -24,7 +24,8 @@ namespace AcuTools.Shared
     public partial class AcuToolsView : UserControl
     {
         private static AcuToolsView? _instance;
-
+        private readonly UpdateService _updateService = new UpdateService();
+        private bool _startupUpdateCheckDone;
         private readonly ObservableCollection<IISApp> _apps = new ObservableCollection<IISApp>();
         private readonly ObservableCollection<Build> _packages = new ObservableCollection<Build>();
         private List<IISApp> _allApps = new List<IISApp>();
@@ -44,8 +45,7 @@ namespace AcuTools.Shared
 
         public AcuManager AcuManager { get; private set; }
 
-        public static readonly DependencyProperty CanDownloadProperty =
-            DependencyProperty.Register(nameof(CanDownload), typeof(bool), typeof(AcuToolsView), new PropertyMetadata(true));
+        public static readonly DependencyProperty CanDownloadProperty = DependencyProperty.Register(nameof(CanDownload), typeof(bool), typeof(AcuToolsView), new PropertyMetadata(true));
 
         /// <summary>False while a package download is running; the Download buttons are bound to it.</summary>
         public bool CanDownload
@@ -54,8 +54,7 @@ namespace AcuTools.Shared
             private set => SetValue(CanDownloadProperty, value);
         }
 
-        public static readonly DependencyProperty DownloadingBuildIdProperty =
-            DependencyProperty.Register(nameof(DownloadingBuildId), typeof(int?), typeof(AcuToolsView), new PropertyMetadata(null));
+        public static readonly DependencyProperty DownloadingBuildIdProperty = DependencyProperty.Register(nameof(DownloadingBuildId), typeof(int?), typeof(AcuToolsView), new PropertyMetadata(null));
 
         /// <summary>Id of the build whose package is being downloaded, or null when no download is running.</summary>
         public int? DownloadingBuildId
@@ -903,7 +902,14 @@ namespace AcuTools.Shared
             SaveUserSettings();
         }
 
-        private void AzureParameter_Changed(object sender, TextChangedEventArgs e) => SaveUserSettings();
+        private void AzureParameter_Changed(object sender, TextChangedEventArgs e)
+        {
+            if (_isLoadingUserSettings || !IsLoaded)
+                return;
+
+            SetAzureDevOpsParameters();
+            SaveUserSettings();
+        }
 
         private void SaveUserSettings()
         {
@@ -994,6 +1000,7 @@ namespace AcuTools.Shared
             }
 
             // Disables the other Download buttons until the current download finishes.
+            SetAzureDevOpsParameters();
             CanDownload = false;
             DownloadingBuildId = build.Id;
             _progressHandler.Report($"Downloading package {build.BuildNumber}...");
@@ -1273,9 +1280,6 @@ namespace AcuTools.Shared
         {
             ShowAbout();
         }
-
-        private readonly UpdateService _updateService = new UpdateService();
-        private bool _startupUpdateCheckDone;
 
         private async void CheckForUpdatesMenuItem_Click(object sender, RoutedEventArgs e)
             => await CheckForUpdatesAsync(silent: false);

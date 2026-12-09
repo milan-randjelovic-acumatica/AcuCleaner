@@ -193,7 +193,7 @@ namespace AcuTools.Services.Azure
                     throw new InvalidOperationException($"Artifact '{parameters.ArtifactName}' has no download URL.");
                 }
 
-                outputFilePath = ResolveOutputFilePath(parameters);
+                outputFilePath = ResolveOutputFilePath(parameters, build);
 
                 using (var httpClient = new HttpClient())
                 using (var request = new HttpRequestMessage(HttpMethod.Get, downloadUrl))
@@ -241,14 +241,15 @@ namespace AcuTools.Services.Azure
             }
         }
 
-        private string ResolveOutputFilePath(AzureDevOpsParameters parameters)
+        private string ResolveOutputFilePath(AzureDevOpsParameters parameters, Build build)
         {
             var path = parameters.OutputFilePath;
 
             if (Directory.Exists(path) || string.IsNullOrEmpty(Path.GetExtension(path)))
             {
                 Directory.CreateDirectory(path);
-                return Path.Combine(path, $"{parameters.ArtifactName}.zip");
+                var fileName = string.Concat(build.BuildNumber.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+                                return Path.Combine(path, $"{fileName}.zip");
             }
 
             var directory = Path.GetDirectoryName(path);
