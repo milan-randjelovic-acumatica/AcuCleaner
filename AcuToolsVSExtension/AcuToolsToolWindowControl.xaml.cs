@@ -92,7 +92,7 @@ namespace AcuToolsVSExtension
             Resources[resourceKey] = new SolidColorBrush(Color.FromArgb(color.A, color.R, color.G, color.B));
         }
 
-        public Assembly HostAssembly => Assembly.GetExecutingAssembly();
+        public string HostFilePath => Assembly.GetExecutingAssembly().Location;
 
         public bool Confirm(string message, string title)
         {

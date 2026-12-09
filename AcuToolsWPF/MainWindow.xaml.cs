@@ -91,7 +91,7 @@ namespace AcuToolsWPF
             }
         }
 
-        public Assembly HostAssembly => Assembly.GetExecutingAssembly();
+        public string HostFilePath => Path.Combine(Directory.GetCurrentDirectory(), "AcuTools.exe");
 
         public bool Confirm(string message, string title)
             => ThemedMessageBox.Confirm(this, message, title);

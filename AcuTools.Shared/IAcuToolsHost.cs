@@ -7,8 +7,8 @@ namespace AcuTools.Shared
     /// </summary>
     public interface IAcuToolsHost
     {
-        /// <summary>The assembly whose file version is shown in the About dialog.</summary>
-        Assembly HostAssembly { get; }
+        /// <summary>The path of the file whose file version is shown in the About dialog and used for update checks.</summary>
+        string HostFilePath { get; }
 
         /// <summary>Shows a Yes/No warning prompt and returns <c>true</c> when the user confirms.</summary>
         bool Confirm(string message, string title);

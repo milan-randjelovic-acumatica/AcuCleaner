@@ -1287,10 +1287,9 @@ namespace AcuTools.Shared
 
             try
             {
-                var assembly = Host?.HostAssembly ?? System.Reflection.Assembly.GetExecutingAssembly();
-                var currentText = System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location).FileVersion;
+                var currentVersion = GetHostFileVersion();
 
-                var result = await _updateService.CheckForUpdatesAsync(currentText);
+                var result = await _updateService.CheckForUpdatesAsync(currentVersion);
 
                 switch (result.Status)
                 {
@@ -1300,14 +1299,14 @@ namespace AcuTools.Shared
                         break;
                     case UpdateCheckStatus.VersionsNotComparable:
                         if (!silent)
-                            Host?.ShowMessage($"Latest release: {result.LatestTag}\nCurrent version: {currentText}\n\n{UpdateService.ReleasesPageUrl}", title);
+                            Host?.ShowMessage($"Latest release: {result.LatestTag}\nCurrent version: {currentVersion}\n\n{UpdateService.ReleasesPageUrl}", title);
                         break;
                     case UpdateCheckStatus.UpToDate:
                         if (!silent)
-                            Host?.ShowMessage($"You are using the latest version ({currentText}).", title);
+                            Host?.ShowMessage($"You are using the latest version ({currentVersion}).", title);
                         break;
                     case UpdateCheckStatus.UpdateAvailable:
-                        if (Host != null && Host.Confirm($"A new version is available: {result.LatestTag}\nCurrent version: {currentText}\n\nDo you want to download the latest updates?", title))
+                        if (Host != null && Host.Confirm($"A new version is available: {result.LatestTag}\nCurrent version: {currentVersion}\n\nDo you want to download the latest package?", title))
                         {
                             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(UpdateService.LatestReleaseUrl) { UseShellExecute = true });
                         }
@@ -1323,10 +1322,13 @@ namespace AcuTools.Shared
 
         private void ShowAbout()
         {
-            var assembly = Host?.HostAssembly ?? System.Reflection.Assembly.GetExecutingAssembly();
-            var version = System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location).FileVersion;
+            Host?.ShowMessage($"AcuTools\nFile version: {GetHostFileVersion()}", "About");
+        }
 
-            Host?.ShowMessage($"AcuTools\nFile version: {version}", "About");
+        private string GetHostFileVersion()
+        {
+            var path = Host?.HostFilePath ?? System.Reflection.Assembly.GetExecutingAssembly().Location;
+            return System.Diagnostics.FileVersionInfo.GetVersionInfo(path).FileVersion ?? string.Empty;
         }
 
         private async void TabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
