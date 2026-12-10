@@ -5,12 +5,21 @@ using Microsoft.TeamFoundation.Core.WebApi;
 using Microsoft.TeamFoundation.SourceControl.WebApi;
 using Microsoft.VisualStudio.Services.Client;
 using Microsoft.VisualStudio.Services.WebApi;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Net.Http.Headers;
 
 
 namespace AcuTools.Services.Azure
 {
+    public enum PackageDownloadResult
+    {
+        Succeeded,
+        Canceled,
+        Failed,
+        Corrupted,
+    }
+
     public class AzureDevOpsManager
     {
         private readonly IProgress<string>? _progressHandler;
@@ -175,7 +184,7 @@ namespace AcuTools.Services.Azure
             }
         }
 
-        public async Task DownloadPackageAsync(AzureDevOpsParameters parameters, Build build, CancellationToken cancellationToken = default)
+        public async Task<PackageDownloadResult> DownloadPackageAsync(AzureDevOpsParameters parameters, Build build, CancellationToken cancellationToken = default)
         {
             string? outputFilePath = null;
 
@@ -195,7 +204,7 @@ namespace AcuTools.Services.Azure
 
                 outputFilePath = ResolveOutputFilePath(parameters, build);
 
-                using (var httpClient = new HttpClient())
+                using (var httpClient = new HttpClient() { Timeout = TimeSpan.FromMinutes(30) })
                 using (var request = new HttpRequestMessage(HttpMethod.Get, downloadUrl))
                 {
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
@@ -211,16 +220,73 @@ namespace AcuTools.Services.Azure
                         }
                     }
                 }
+
+                _progressHandler?.Report("Validating the downloaded package...");
+                var validationError = await Task.Run(() => ValidateZip(outputFilePath, cancellationToken), cancellationToken);
+                if (validationError != null)
+                {
+                    DeletePartialFile(outputFilePath);
+                    _progressHandler?.Report($"The downloaded package is corrupted and was removed: {validationError}");
+                    return PackageDownloadResult.Corrupted;
+                }
+
                 _progressHandler?.Report($"Package downloaded successfully to {outputFilePath}");
+                return PackageDownloadResult.Succeeded;
             }
             catch (Exception) when (cancellationToken.IsCancellationRequested)
             {
                 DeletePartialFile(outputFilePath);
                 _progressHandler?.Report("Download canceled.");
+                return PackageDownloadResult.Canceled;
             }
             catch (Exception exception)
             {
                 _progressHandler?.Report($"Failed to download package: {exception.Message}");
+                return PackageDownloadResult.Failed;
+            }
+        }
+
+        /// <summary>
+        /// Opens the archive and decompresses every entry. Returns null when the zip is valid, otherwise the reason it is not.
+        /// </summary>
+        private static string? ValidateZip(string path, CancellationToken cancellationToken)
+        {
+            try
+            {
+                using (var archive = ZipFile.OpenRead(path))
+                {
+                    if (archive.Entries.Count == 0)
+                    {
+                        return "the archive is empty.";
+                    }
+
+                    var buffer = new byte[81920];
+                    foreach (var entry in archive.Entries)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        using (var entryStream = entry.Open())
+                        {
+                            long total = 0;
+                            int read;
+                            while ((read = entryStream.Read(buffer, 0, buffer.Length)) > 0)
+                            {
+                                cancellationToken.ThrowIfCancellationRequested();
+                                total += read;
+                            }
+
+                            if (total != entry.Length)
+                            {
+                                return $"entry '{entry.FullName}' has an unexpected size.";
+                            }
+                        }
+                    }
+                }
+
+                return null;
+            }
+            catch (Exception ex) when (ex is InvalidDataException || ex is IOException || ex is NotSupportedException)
+            {
+                return ex.Message;
             }
         }
 

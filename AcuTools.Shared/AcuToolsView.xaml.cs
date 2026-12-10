@@ -1010,7 +1010,11 @@ namespace AcuTools.Shared
                 _downloadCts = cts;
                 try
                 {
-                    await AcuManager.AzureDevOpsManager.DownloadPackageAsync(AcuManager.AzureDevOpsParameters, build, cts.Token);
+                    var result = await AcuManager.AzureDevOpsManager.DownloadPackageAsync(AcuManager.AzureDevOpsParameters, build, cts.Token);
+                    if (result == PackageDownloadResult.Corrupted)
+                    {
+                        Host?.ShowMessage($"The downloaded package {build.BuildNumber} is corrupted (invalid zip archive). The file was removed. Please try downloading it again.", "Corrupted package");
+                    }
                 }
                 finally
                 {
