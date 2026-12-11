@@ -20,6 +20,7 @@
         <converters:VisibilityToBooleanConverter x:Key="VisibilityToBooleanConverter"/>
         <converters:BuildIdMatchConverter x:Key="BuildIdMatchConverter"/>
         <converters:DownloadButtonStateConverter x:Key="DownloadButtonStateConverter"/>
+        <converters:PackageDownloadedConverter x:Key="PackageDownloadedConverter"/>
         <converters:BuildStatusConverter x:Key="BuildStatusConverter"/>
         <converters:BranchNameConverter x:Key="BranchNameConverter"/>
 
@@ -644,10 +645,15 @@
                                       CellStyle="{StaticResource SelectableCellStyle}"
                                       LoadingRow="AzureDevOpsItemsGrid_LoadingRow"
                                       PreviewMouseRightButtonDown="DataGrid_PreviewMouseRightButtonDown"
-                                      ContextMenuOpening="DataGrid_ContextMenuOpening">
+                                      ContextMenuOpening="PackagesGrid_ContextMenuOpening">
                                 <DataGrid.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Open in Browser" Click="OpenBuildInBrowserMenuItem_Click"/>
+                                        <Separator/>
+                                        <MenuItem Header="Download package" Tag="Download" Click="DownloadMenuItem_Click"/>
+                                        <MenuItem Header="Download &amp; Install package" Tag="DownloadInstall" Click="DownloadAndInstallMenuItem_Click"/>
+                                        <MenuItem Header="Install package" Tag="Install" Click="InstallMenuItem_Click"/>
+                                        <MenuItem Header="Remove package" Tag="Remove" Click="RemoveMenuItem_Click"/>
                                     </ContextMenu>
                                 </DataGrid.ContextMenu>
                                 <DataGrid.RowStyle>
@@ -694,13 +700,19 @@
                                                                         </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="Status" Binding="{Binding Converter={StaticResource BuildStatusConverter}, Mode=OneWay}" SortMemberPath="Result" Width="110" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
                                     <DataGridTextColumn Header="Date" Binding="{Binding FinishTime, StringFormat=\{0:g\}}" SortMemberPath="FinishTime" Width="150" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
-                                    <DataGridTemplateColumn Header="" Width="120" CanUserSort="False" CanUserResize="False">
+                                    <DataGridTemplateColumn Header="" Width="132" CanUserSort="False" CanUserResize="False">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
+                                                <Grid Margin="4,2" Width="123">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
                                                 <Button Content="{Binding}"
-                                                        Margin="4,2"
-                                                        Padding="10,0"
-                                                        MinWidth="100"
+                                                        Margin="0,0,1,0"
+                                                        Padding="6,0"
+                                                        Width="100"
+                                                        HorizontalAlignment="Left"
                                                         Height="{DynamicResource AcuInlineButtonHeight}"
                                                         VerticalAlignment="Stretch"
                                                         VerticalContentAlignment="Center"
@@ -724,6 +736,17 @@
                                                                              Visibility="Collapsed"/>
                                                             </Grid>
                                                             <DataTemplate.Triggers>
+                                                                <!-- Declared before the downloading trigger so that "Cancel" wins while the package is being downloaded. -->
+                                                                <DataTrigger Value="True">
+                                                                    <DataTrigger.Binding>
+                                                                        <MultiBinding Converter="{StaticResource PackageDownloadedConverter}">
+                                                                            <Binding/>
+                                                                            <Binding Path="OutputFolder" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuToolsView}}"/>
+                                                                            <Binding Path="PackageStateVersion" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuToolsView}}"/>
+                                                                        </MultiBinding>
+                                                                    </DataTrigger.Binding>
+                                                                    <Setter TargetName="downloadText" Property="Text" Value="Install"/>
+                                                                </DataTrigger>
                                                                 <DataTrigger Value="True">
                                                                     <DataTrigger.Binding>
                                                                         <MultiBinding Converter="{StaticResource BuildIdMatchConverter}">
@@ -758,6 +781,36 @@
                                                         </MultiBinding>
                                                     </Button.ToolTip>
                                                 </Button>
+                                                <Button Grid.Column="1"
+                                                        Content="&#x25BE;"
+                                                        Padding="0"
+                                                        MinWidth="22"
+                                                        Height="{DynamicResource AcuInlineButtonHeight}"
+                                                        VerticalAlignment="Stretch"
+                                                        VerticalContentAlignment="Center"
+                                                        HorizontalContentAlignment="Center"
+                                                        ToolTip="More package actions"
+                                                        Click="ButtonDownloadMenu_Click">
+                                                    <Button.IsEnabled>
+                                                        <MultiBinding Converter="{StaticResource DownloadButtonStateConverter}" ConverterParameter="Menu">
+                                                            <Binding Path="CanDownload" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuToolsView}}"/>
+                                                            <Binding Path="Id"/>
+                                                            <Binding Path="DownloadingBuildId" RelativeSource="{RelativeSource AncestorType={x:Type local:AcuToolsView}}"/>
+                                                            <Binding Path="Status"/>
+                                                            <Binding Path="Result"/>
+                                                        </MultiBinding>
+                                                    </Button.IsEnabled>
+                                                    <!-- A resource rather than Button.ContextMenu, so that a right click on the button shows the row's context menu instead. -->
+                                                    <Button.Resources>
+                                                        <ContextMenu x:Key="DownloadMenu">
+                                                            <MenuItem Header="Download" Tag="Download" Click="DownloadMenuItem_Click"/>
+                                                            <MenuItem Header="Download &amp; Install" Tag="DownloadInstall" Click="DownloadAndInstallMenuItem_Click"/>
+                                                            <MenuItem Header="Install" Tag="Install" ToolTip="Install the package already downloaded to the output folder" Click="InstallMenuItem_Click"/>
+                                                            <MenuItem Header="Remove" Tag="Remove" ToolTip="Delete the downloaded package and its extracted folder" Click="RemoveMenuItem_Click"/>
+                                                        </ContextMenu>
+                                                    </Button.Resources>
+                                                </Button>
+                                                </Grid>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>

@@ -5,6 +5,7 @@ using Microsoft.TeamFoundation.Core.WebApi;
 using Microsoft.TeamFoundation.SourceControl.WebApi;
 using Microsoft.VisualStudio.Services.Client;
 using Microsoft.VisualStudio.Services.WebApi;
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -18,6 +19,14 @@ namespace AcuTools.Services.Azure
         Canceled,
         Failed,
         Corrupted,
+    }
+
+    public enum PackageInstallResult
+    {
+        Started,
+        Canceled,
+        InstallerNotFound,
+        Failed,
     }
 
     public class AzureDevOpsManager
@@ -247,6 +256,126 @@ namespace AcuTools.Services.Azure
         }
 
         /// <summary>
+        /// The folder the package is extracted to: a folder named after the zip file next to it.
+        /// </summary>
+        public static string GetExtractFolderPath(string packageFilePath)
+            => Path.Combine(Path.GetDirectoryName(packageFilePath)!, Path.GetFileNameWithoutExtension(packageFilePath));
+
+        /// <summary>
+        /// Deletes the downloaded package together with the folder it was extracted to. Returns true when everything was removed.
+        /// </summary>
+        public bool RemovePackage(string packageFilePath)
+        {
+            try
+            {
+                var extractPath = GetExtractFolderPath(packageFilePath);
+                foreach (var folder in new[] { extractPath, extractPath + ".extracting" })
+                {
+                    if (Directory.Exists(folder))
+                    {
+                        Directory.Delete(folder, true);
+                    }
+                }
+
+                if (File.Exists(packageFilePath))
+                {
+                    File.Delete(packageFilePath);
+                }
+
+                _progressHandler?.Report($"Package removed: {packageFilePath}");
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                _progressHandler?.Report($"Failed to remove package: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Starts the installer of the downloaded package. The package is extracted to a folder named after it next to the zip file,
+        /// unless <paramref name="reuseExtracted"/> is set and that folder already contains an installer, in which case it is used as is.
+        /// The installer is not waited for; it is started through the shell so that it can ask for elevation.
+        /// </summary>
+        public async Task<PackageInstallResult> InstallPackageAsync(string packageFilePath, bool reuseExtracted = false, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var extractPath = GetExtractFolderPath(packageFilePath);
+
+                var installerPath = reuseExtracted && Directory.Exists(extractPath) ? FindInstaller(extractPath) : null;
+                if (installerPath != null)
+                {
+                    _progressHandler?.Report($"Using the already extracted package in {extractPath}");
+                }
+                else
+                {
+                    _progressHandler?.Report("Extracting the package...");
+                    await Task.Run(() =>
+                    {
+                        if (Directory.Exists(extractPath))
+                        {
+                            Directory.Delete(extractPath, true);
+                        }
+
+                        try
+                        {
+                            ZipFile.ExtractToDirectory(packageFilePath, extractPath);
+                        }
+                        catch
+                        {
+                            // Don't leave a partial extraction behind that could later be mistaken for a complete one.
+                            try
+                            {
+                                if (Directory.Exists(extractPath))
+                                {
+                                    Directory.Delete(extractPath, true);
+                                }
+                            }
+                            catch
+                            {
+                            }
+
+                            throw;
+                        }
+                    }, cancellationToken);
+
+                    installerPath = FindInstaller(extractPath);
+                }
+
+                if (installerPath == null)
+                {
+                    _progressHandler?.Report($"Installer not found.");
+                    return PackageInstallResult.InstallerNotFound;
+                }
+
+                System.Diagnostics.Process.Start(new ProcessStartInfo(installerPath)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(installerPath)!,
+                });
+
+                return PackageInstallResult.Started;
+            }
+            catch (OperationCanceledException)
+            {
+                _progressHandler?.Report("Installation canceled.");
+                return PackageInstallResult.Canceled;
+            }
+            catch (Exception exception)
+            {
+                _progressHandler?.Report($"Failed to install package: {exception.Message}");
+                return PackageInstallResult.Failed;
+            }
+        }
+
+        private static string? FindInstaller(string folder)
+        {
+            var installerPath = Path.Combine(folder, "xRPFlex", "Acumatica ERP", "Data", "ac.exe");
+            return File.Exists(installerPath) ? installerPath : null;
+        }
+
+        /// <summary>
         /// Opens the archive and decompresses every entry. Returns null when the zip is valid, otherwise the reason it is not.
         /// </summary>
         private static string? ValidateZip(string path, CancellationToken cancellationToken)
@@ -307,16 +436,47 @@ namespace AcuTools.Services.Azure
             }
         }
 
-        private string ResolveOutputFilePath(AzureDevOpsParameters parameters, Build build)
-        {
-            var path = parameters.OutputFilePath;
+        /// <summary>
+        /// Returns the path of the package of the build in the output folder when it has already been downloaded, otherwise null.
+        /// </summary>
+        public string? GetDownloadedPackagePath(AzureDevOpsParameters parameters, Build build)
+            => GetDownloadedPackagePath(parameters.OutputFilePath, build);
 
+        public static string? GetDownloadedPackagePath(string outputFilePath, Build build)
+        {
+            if (string.IsNullOrWhiteSpace(outputFilePath) || string.IsNullOrEmpty(build.BuildNumber))
+            {
+                return null;
+            }
+
+            try
+            {
+                var path = BuildPackagePath(outputFilePath, build);
+                return File.Exists(path) ? path : null;
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is NotSupportedException)
+            {
+                return null;
+            }
+        }
+
+        public string GetOutputFilePath(AzureDevOpsParameters parameters, Build build)
+            => BuildPackagePath(parameters.OutputFilePath, build);
+
+        private static string BuildPackagePath(string path, Build build)
+        {
             if (Directory.Exists(path) || string.IsNullOrEmpty(Path.GetExtension(path)))
             {
-                Directory.CreateDirectory(path);
                 var fileName = string.Concat(build.BuildNumber.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-                                return Path.Combine(path, $"{fileName}.zip");
+                return Path.Combine(path, $"{fileName}.zip");
             }
+
+            return path;
+        }
+
+        public string ResolveOutputFilePath(AzureDevOpsParameters parameters, Build build)
+        {
+            var path = GetOutputFilePath(parameters, build);
 
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))

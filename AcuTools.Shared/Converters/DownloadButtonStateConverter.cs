@@ -8,7 +8,8 @@ namespace AcuTools.Shared.Converters
     /// <summary>
     /// Computes the state of a package row's download button from (canDownload, rowBuildId, downloadingBuildId, buildStatus).
     /// The row being downloaded stays enabled so that the download can be cancelled; builds that are not completed cannot be downloaded.
-    /// Use the converter parameter "ToolTip" to get the tooltip instead of the enabled state.
+    /// Use the converter parameter "ToolTip" to get the tooltip instead of the enabled state,
+    /// or "Menu" to get the enabled state of the dropdown arrow, which is disabled while downloading.
     /// </summary>
     public class DownloadButtonStateConverter : IMultiValueConverter
     {
@@ -23,10 +24,14 @@ namespace AcuTools.Shared.Converters
                 if (isDownloading)
                     return "Cancel the download";
 
-                return buildCompleted ? "Download this package" : "The build is not completed yet";
+                return buildCompleted ? "Download or install this package (use the arrow for more actions)" : "The build is not completed yet";
             }
 
-            return isDownloading || (canDownload && buildCompleted && buildSucceeded);
+            bool canStart = canDownload && buildCompleted && buildSucceeded;
+            if (parameter is string m && m == "Menu")
+                return canStart;
+
+            return isDownloading || canStart;
         }
 
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)

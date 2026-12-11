@@ -65,6 +65,24 @@ namespace AcuTools.Shared
 
         private CancellationTokenSource? _downloadCts;
 
+        public static readonly DependencyProperty OutputFolderProperty = DependencyProperty.Register(nameof(OutputFolder), typeof(string), typeof(AcuToolsView), new PropertyMetadata(string.Empty));
+
+        /// <summary>The output folder text; the package rows are bound to it to find out which packages are already downloaded.</summary>
+        public string OutputFolder
+        {
+            get => (string)GetValue(OutputFolderProperty);
+            private set => SetValue(OutputFolderProperty, value);
+        }
+
+        public static readonly DependencyProperty PackageStateVersionProperty = DependencyProperty.Register(nameof(PackageStateVersion), typeof(int), typeof(AcuToolsView), new PropertyMetadata(0));
+
+        /// <summary>Changed whenever package files may have been added or removed, so the package rows re-check the output folder.</summary>
+        public int PackageStateVersion
+        {
+            get => (int)GetValue(PackageStateVersionProperty);
+            private set => SetValue(PackageStateVersionProperty, value);
+        }
+
         /// <summary>The Options menu. It is collapsed until a host adds items and makes it visible.</summary>
         public MenuItem OptionsMenu => optionsMenuItem;
 
@@ -94,6 +112,8 @@ namespace AcuTools.Shared
                 Dispatcher.Invoke(() => statusLabel.Text = message));
 
             AcuManager = new AcuManager(_progressHandler);
+
+            textBoxOutputFilePath.TextChanged += (s, e) => OutputFolder = textBoxOutputFilePath.Text;
         }
 
         public static void HandleError(string message)
@@ -986,9 +1006,10 @@ namespace AcuTools.Shared
 
         private void PackagesPager_PageChanged(object? sender, EventArgs e) => ShowPackagesPage();
 
+        // Runs the default action: Install when the package is in the output folder, Download otherwise.
         private async void ButtonDownload_Click(object sender, RoutedEventArgs e)
         {
-            if (((FrameworkElement)sender).DataContext is not Build build)
+            if (sender is not Button { DataContext: Build build })
                 return;
 
             // The button of the downloading row acts as Cancel.
@@ -999,21 +1020,182 @@ namespace AcuTools.Shared
                 return;
             }
 
-            // Disables the other Download buttons until the current download finishes.
+            SetAzureDevOpsParameters();
+            bool isDownloaded = AcuManager.AzureDevOpsManager.GetDownloadedPackagePath(AcuManager.AzureDevOpsParameters, build) != null;
+            await DownloadAsync(build, download: !isDownloaded, install: isDownloaded);
+        }
+
+        private void ButtonDownloadMenu_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { DataContext: Build build } button || button.Resources["DownloadMenu"] is not ContextMenu menu || !CanDownload)
+                return;
+
+            UpdatePackageMenuItems(menu.Items.OfType<MenuItem>(), build, hideNotApplicable: true);
+
+            menu.PlacementTarget = button;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.IsOpen = true;
+        }
+
+        private void PackagesGrid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+        {
+            DataGrid_ContextMenuOpening(sender, e);
+            if (e.Handled || sender is not DataGrid { ContextMenu: { } menu } grid)
+                return;
+
+            var packageItems = menu.Items.OfType<MenuItem>().Where(i => i.Tag is string).ToList();
+            if (grid.SelectedItems.Count == 1 && grid.SelectedItem is Build build)
+            {
+                UpdatePackageMenuItems(packageItems, build);
+            }
+            else
+            {
+                // The package actions work on a single build.
+                foreach (var item in packageItems)
+                {
+                    item.IsEnabled = false;
+                    item.FontWeight = FontWeights.Normal;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Enables the package actions that apply to the build and makes the default one bold: Install when the package
+        /// is already in the output folder, Download otherwise. With <paramref name="hideNotApplicable"/> the actions that
+        /// do not fit the state of the package are hidden (Download actions when it is downloaded, Install and Remove when it is not);
+        /// otherwise all actions stay visible.
+        /// </summary>
+        private void UpdatePackageMenuItems(IEnumerable<MenuItem> menuItems, Build build, bool hideNotApplicable = false)
+        {
+            SetAzureDevOpsParameters();
+            bool isDownloaded = AcuManager.AzureDevOpsManager.GetDownloadedPackagePath(AcuManager.AzureDevOpsParameters, build) != null;
+            bool canDownload = CanDownload
+                && build.Status == BuildStatus.Completed
+                && (build.Result == BuildResult.Succeeded || build.Result == BuildResult.PartiallySucceeded);
+
+            foreach (var item in menuItems)
+            {
+                switch (item.Tag as string)
+                {
+                    case "Download":
+                    case "DownloadInstall":
+                        item.Visibility = hideNotApplicable && isDownloaded ? Visibility.Collapsed : Visibility.Visible;
+                        item.IsEnabled = canDownload;
+                        break;
+                    case "Install":
+                    case "Remove":
+                        item.Visibility = hideNotApplicable && !isDownloaded ? Visibility.Collapsed : Visibility.Visible;
+                        item.IsEnabled = isDownloaded && CanDownload;
+                        break;
+                    default:
+                        continue;
+                }
+
+                var isDefault = item.Tag as string == (isDownloaded ? "Install" : "Download");
+                item.FontWeight = isDefault ? FontWeights.Bold : FontWeights.Normal;
+            }
+        }
+
+        private void RemoveMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (GetMenuItemBuild(sender) is not { } build)
+                return;
+
+            SetAzureDevOpsParameters();
+            var manager = AcuManager.AzureDevOpsManager;
+            var packagePath = manager.GetDownloadedPackagePath(AcuManager.AzureDevOpsParameters, build);
+            if (packagePath == null)
+            {
+                PackageStateVersion++;
+                return;
+            }
+
+            if (Confirm($"This will delete the package file and the folder it was extracted to (if any):\n\n{packagePath}\n\nAre you sure you want to continue?", "Remove package"))
+            {
+                manager.RemovePackage(packagePath);
+                PackageStateVersion++;
+            }
+        }
+
+        private async void DownloadMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (GetMenuItemBuild(sender) is { } build)
+                await DownloadAsync(build, download: true, install: false);
+        }
+
+        private async void DownloadAndInstallMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (GetMenuItemBuild(sender) is { } build)
+                await DownloadAsync(build, download: true, install: true);
+        }
+
+        private async void InstallMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (GetMenuItemBuild(sender) is { } build)
+                await DownloadAsync(build, download: false, install: true);
+        }
+
+        private static Build? GetMenuItemBuild(object sender)
+        {
+            var target = ((sender as MenuItem)?.Parent as ContextMenu)?.PlacementTarget;
+            return target switch
+            {
+                DataGrid { SelectedItems.Count: 1 } grid => grid.SelectedItem as Build,
+                FrameworkElement element => element.DataContext as Build,
+                _ => null,
+            };
+        }
+
+        private async Task DownloadAsync(Build build, bool download, bool install)
+        {
+            // The button of the downloading row acts as Cancel.
+            if (!CanDownload)
+            {
+                if (DownloadingBuildId == build.Id)
+                    _downloadCts?.Cancel();
+                return;
+            }
+
+            // Disables the other Download buttons until the current operation finishes.
             SetAzureDevOpsParameters();
             CanDownload = false;
             DownloadingBuildId = build.Id;
-            _progressHandler.Report($"Downloading package {build.BuildNumber}...");
 
             using (var cts = new CancellationTokenSource())
             {
                 _downloadCts = cts;
                 try
                 {
-                    var result = await AcuManager.AzureDevOpsManager.DownloadPackageAsync(AcuManager.AzureDevOpsParameters, build, cts.Token);
-                    if (result == PackageDownloadResult.Corrupted)
+                    var manager = AcuManager.AzureDevOpsManager;
+
+                    if (download)
                     {
-                        Host?.ShowMessage($"The downloaded package {build.BuildNumber} is corrupted (invalid zip archive). The file was removed. Please try downloading it again.", "Corrupted package");
+                        _progressHandler.Report($"Downloading package {build.BuildNumber}...");
+                        var result = await manager.DownloadPackageAsync(AcuManager.AzureDevOpsParameters, build, cts.Token);
+                        if (result == PackageDownloadResult.Corrupted)
+                        {
+                            Host?.ShowMessage($"The downloaded package {build.BuildNumber} is corrupted (invalid zip archive). The file was removed. Please try downloading it again.", "Corrupted package");
+                        }
+
+                        if (result != PackageDownloadResult.Succeeded)
+                            return;
+                    }
+
+                    if (install)
+                    {
+                        var packagePath = manager.GetDownloadedPackagePath(AcuManager.AzureDevOpsParameters, build);
+                        if (packagePath == null)
+                        {
+                            Host?.ShowMessage($"The package {build.BuildNumber} was not found in the output folder. Download it first.", "Package not found");
+                            return;
+                        }
+
+                        // A package that was already in the output folder may have been extracted before; a fresh download is always extracted again.
+                        var installResult = await manager.InstallPackageAsync(packagePath, reuseExtracted: !download, cancellationToken: cts.Token);
+                        if (installResult == PackageInstallResult.InstallerNotFound)
+                        {
+                            Host?.ShowMessage($"ac.exe was not found in the package {build.BuildNumber}. See the status bar for the extracted folder.", "Installer not found");
+                        }
                     }
                 }
                 finally
@@ -1021,6 +1203,7 @@ namespace AcuTools.Shared
                     _downloadCts = null;
                     DownloadingBuildId = null;
                     CanDownload = true;
+                    PackageStateVersion++;
                 }
             }
         }
