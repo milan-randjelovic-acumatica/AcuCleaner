@@ -305,6 +305,30 @@
                                     </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="Installed On" Binding="{Binding InstalledOn, StringFormat=\{0:d\}}" Width="95" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
                                     <DataGridTextColumn Header="Version" Binding="{Binding DatabaseVersion}" SortMemberPath="DatabaseVersion" Width="110" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
+                                    <DataGridTemplateColumn x:Name="removeInstanceColumn" Header="" Width="95" CanUserSort="False" CanUserResize="False">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Tag="RemoveInstanceButton"
+                                                        Margin="4,2"
+                                                        Padding="6,0"
+                                                        HorizontalAlignment="Left"
+                                                        Height="{DynamicResource AcuInlineButtonHeight}"
+                                                        VerticalAlignment="Stretch"
+                                                        VerticalContentAlignment="Center"
+                                                        HorizontalContentAlignment="Center"
+                                                        ToolTip="Clean this instance"
+                                                        IsEnabled="{Binding CanClean, RelativeSource={RelativeSource AncestorType={x:Type local:AcuToolsView}}}"
+                                                        Click="ButtonRemoveInstance_Click">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Image Style="{StaticResource CellIconStyle}"
+                                                               Source="/AcuTools.Shared;component/Images/delete.png"
+                                                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                        <TextBlock Text="Remove" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                                 <DataGrid.RowDetailsTemplate>
                                     <DataTemplate>
@@ -698,12 +722,12 @@
                                                                                 </DataTemplate>
                                                                             </DataGridTemplateColumn.CellTemplate>
                                                                         </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="Status" Binding="{Binding Converter={StaticResource BuildStatusConverter}, Mode=OneWay}" SortMemberPath="Result" Width="110" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
+                                    <DataGridTextColumn Header="Status" Binding="{Binding Converter={StaticResource BuildStatusConverter}, Mode=OneWay}" SortMemberPath="Result" Width="160" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
                                     <DataGridTextColumn Header="Date" Binding="{Binding FinishTime, StringFormat=\{0:g\}}" SortMemberPath="FinishTime" Width="150" IsReadOnly="True" ElementStyle="{StaticResource CellTextStyle}"/>
-                                    <DataGridTemplateColumn Header="" Width="132" CanUserSort="False" CanUserResize="False">
+                                    <DataGridTemplateColumn Header="" Width="152" CanUserSort="False" CanUserResize="False">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <Grid Margin="4,2" Width="123">
+                                                <Grid Margin="4,2" Width="143">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
@@ -711,7 +735,7 @@
                                                 <Button Content="{Binding}"
                                                         Margin="0,0,1,0"
                                                         Padding="6,0"
-                                                        Width="100"
+                                                        Width="120"
                                                         HorizontalAlignment="Left"
                                                         Height="{DynamicResource AcuInlineButtonHeight}"
                                                         VerticalAlignment="Stretch"

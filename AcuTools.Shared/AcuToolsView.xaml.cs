@@ -54,6 +54,15 @@ namespace AcuTools.Shared
             private set => SetValue(CanDownloadProperty, value);
         }
 
+        public static readonly DependencyProperty CanCleanProperty = DependencyProperty.Register(nameof(CanClean), typeof(bool), typeof(AcuToolsView), new PropertyMetadata(true));
+
+        /// <summary>False while a cleanup is running; the row Remove buttons are bound to it.</summary>
+        public bool CanClean
+        {
+            get => (bool)GetValue(CanCleanProperty);
+            private set => SetValue(CanCleanProperty, value);
+        }
+
         public static readonly DependencyProperty DownloadingBuildIdProperty = DependencyProperty.Register(nameof(DownloadingBuildId), typeof(int?), typeof(AcuToolsView), new PropertyMetadata(null));
 
         /// <summary>Id of the build whose package is being downloaded, or null when no download is running.</summary>
@@ -279,6 +288,38 @@ namespace AcuTools.Shared
             _apps.Clear();
             foreach (var app in _allApps.Skip(instancesPager.Skip).Take(instancesPager.PageSize))
                 _apps.Add(app);
+
+            // An Auto column collapses when the rows are cleared, so the width is taken from the measured button instead.
+            Dispatcher.BeginInvoke(new Action(FitRemoveInstanceColumn), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        private void FitRemoveInstanceColumn()
+        {
+            if (dataGrid.ItemContainerGenerator.ContainerFromIndex(0) is not DataGridRow row)
+                return;
+
+            var button = FindVisualChild<Button>(row, b => b.Tag as string == "RemoveInstanceButton");
+            if (button == null)
+                return;
+
+            button.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            removeInstanceColumn.Width = Math.Ceiling(button.DesiredSize.Width);
+        }
+
+        private static T? FindVisualChild<T>(DependencyObject parent, Func<T, bool> predicate) where T : DependencyObject
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T match && predicate(match))
+                    return match;
+
+                var nested = FindVisualChild(child, predicate);
+                if (nested != null)
+                    return nested;
+            }
+
+            return null;
         }
 
         private void ShowPackagesPage()
@@ -742,11 +783,13 @@ namespace AcuTools.Shared
         }
 
         // "Clean all" must cover every page, while the grid only holds the current one.
-        private void FilterSelectedApps(bool allPages = false)
+        private void FilterSelectedApps(bool allPages = false, IISApp? singleApp = null)
         {
             SetParameters();
 
-            var apps = allPages ? _allApps : dataGrid.SelectedItems.OfType<IISApp>().ToList();
+            var apps = singleApp != null ? new List<IISApp> { singleApp }
+                : allPages ? _allApps
+                : dataGrid.SelectedItems.OfType<IISApp>().ToList();
             foreach (var app in apps)
                 (AcuManager.CleanupParameters.Apps as List<IISApp>)?.Add(app);
         }
@@ -807,12 +850,12 @@ namespace AcuTools.Shared
         private bool Confirm(string message, string title)
             => Host?.Confirm(message, title) == true;
 
-        private async Task DeleteSelectedAppsAsync(bool allPages = false)
+        private async Task DeleteSelectedAppsAsync(bool allPages = false, IISApp? singleApp = null)
         {
             if (_cleanCts != null)
                 return;
 
-            FilterSelectedApps(allPages);
+            FilterSelectedApps(allPages, singleApp);
 
             if (!AcuManager.CleanupParameters.Apps.Any())
             {
@@ -834,6 +877,7 @@ namespace AcuTools.Shared
             var originalText = runningText.Text;
             var indicator = allPages ? cleanAllIndicator : cleanIndicator;
 
+            CanClean = false;
             otherButton.IsEnabled = false;
             expanderCleanupOptions.IsEnabled = false;
             cardFilter.IsEnabled = false;
@@ -868,6 +912,7 @@ namespace AcuTools.Shared
                     indicator.Visibility = Visibility.Collapsed;
                     runningText.Text = originalText;
                     runningButton.ToolTip = originalToolTip;
+                    CanClean = true;
                     otherButton.IsEnabled = true;
                     expanderCleanupOptions.IsEnabled = true;
                     cardFilter.IsEnabled = true;
@@ -985,6 +1030,13 @@ namespace AcuTools.Shared
                 _cleanCts.Cancel();
             else
                 await DeleteSelectedAppsAsync();
+        }
+
+        // Same as "Clean selected", but only for the row the button belongs to.
+        private async void ButtonRemoveInstance_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { DataContext: IISApp app } && _cleanCts == null)
+                await DeleteSelectedAppsAsync(singleApp: app);
         }
 
         private async void ButtonCleanAll_Click(object sender, RoutedEventArgs e)
