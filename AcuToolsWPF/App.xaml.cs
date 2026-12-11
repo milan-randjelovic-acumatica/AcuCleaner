@@ -21,6 +21,10 @@ namespace AcuToolsWPF
                 AcuTools.Shared.AcuToolsView.HandleError(args.ExceptionObject?.ToString() ?? "An unexpected error occurred.");
 
             base.OnStartup(e);
+
+            // Remove the executable left behind by a previous self-update.
+            if (Environment.ProcessPath is { } processPath)
+                new AcuTools.Services.Updates.UpdateService().CleanupPreviousVersion(processPath);
         }
     }
 

@@ -94,6 +94,8 @@ namespace AcuToolsVSExtension
 
         public string HostFilePath => Assembly.GetExecutingAssembly().Location;
 
+        public string? SelfUpdatePath => null;
+
         public bool Confirm(string message, string title)
         {
             ThreadHelper.ThrowIfNotOnUIThread();

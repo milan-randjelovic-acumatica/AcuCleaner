@@ -93,6 +93,8 @@ namespace AcuToolsWPF
 
         public string HostFilePath => Path.Combine(Directory.GetCurrentDirectory(), "AcuTools.exe");
 
+        public string? SelfUpdatePath => Environment.ProcessPath;
+
         public bool Confirm(string message, string title)
             => ThemedMessageBox.Confirm(this, message, title);
 

@@ -149,15 +149,16 @@ namespace AcuTools.Shared
                 _isLoadingUserSettings = false;
             }
 
+            await RefreshAppList();
+            if (error != null)
+                statusLabel.Text = error;
+
+            // Checked after the app list loads so a pending update prompt/download never delays startup.
             if (!_startupUpdateCheckDone)
             {
                 _startupUpdateCheckDone = true;
                 await CheckForUpdatesAsync(silent: true);
             }
-
-            await RefreshAppList();
-            if (error != null)
-                statusLabel.Text = error;
         }
 
         private static string GetDefaultDownloadFolder()
@@ -1561,9 +1562,21 @@ namespace AcuTools.Shared
                             Host?.ShowMessage($"You are using the latest version ({currentVersion}).", title);
                         break;
                     case UpdateCheckStatus.UpdateAvailable:
-                        if (Host != null && Host.Confirm($"A new version is available: {result.LatestTag}\nCurrent version: {currentVersion}\n\nDo you want to download the latest package?", title))
+                        if (Host == null)
+                            break;
+
+                        var selfUpdatePath = Host.SelfUpdatePath;
+                        var canSelfUpdate = !string.IsNullOrEmpty(selfUpdatePath);
+                        var question = canSelfUpdate
+                            ? "Do you want to download and install it now? AcuTools will restart."
+                            : "Do you want to download and install it now? The extension installer will ask you to close Visual Studio.";
+
+                        if (Host.Confirm($"A new version is available: {result.LatestTag}\nCurrent version: {currentVersion}\n\n{question}", title))
                         {
-                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(UpdateService.LatestReleaseUrl) { UseShellExecute = true });
+                            if (canSelfUpdate)
+                                await InstallUpdateAsync(result.LatestTag!, selfUpdatePath!, title);
+                            else
+                                await InstallVsixUpdateAsync(result.LatestTag!, title);
                         }
                         break;
                 }
@@ -1572,6 +1585,48 @@ namespace AcuTools.Shared
             {
                 if (!silent)
                     Host?.ShowMessage($"Could not check for updates.\n{ex.Message}", title);
+            }
+        }
+
+        private async Task InstallUpdateAsync(string tag, string targetPath, string title)
+        {
+            try
+            {
+                await _updateService.DownloadAndInstallAsync(tag, targetPath, _progressHandler);
+            }
+            catch (Exception ex)
+            {
+                statusLabel.Text = $"Update failed: {ex.Message}";
+                Host?.ShowMessage($"Could not install the update.\n{ex.Message}\n\nYou can download it manually from {UpdateService.LatestReleaseUrl}", title);
+                return;
+            }
+
+            statusLabel.Text = "Update installed. Restarting...";
+            try
+            {
+                _updateService.StartInstalled(targetPath);
+            }
+            catch (Exception ex)
+            {
+                Host?.ShowMessage($"The update was installed but AcuTools could not be restarted. Please start it manually.\n{ex.Message}", title);
+                return;
+            }
+
+            Host?.Close();
+        }
+
+        private async Task InstallVsixUpdateAsync(string tag, string title)
+        {
+            try
+            {
+                var vsixPath = await _updateService.DownloadVsixAsync(tag, _progressHandler);
+                statusLabel.Text = "Starting the extension installer...";
+                _updateService.StartVsixInstaller(vsixPath);
+            }
+            catch (Exception ex)
+            {
+                statusLabel.Text = $"Update failed: {ex.Message}";
+                Host?.ShowMessage($"Could not download or start the update.\n{ex.Message}\n\nYou can download it manually from {UpdateService.LatestReleaseUrl}", title);
             }
         }
 
