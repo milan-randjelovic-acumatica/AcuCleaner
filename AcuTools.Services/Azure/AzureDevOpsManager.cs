@@ -1,3 +1,4 @@
+using AcuTools.Services.Http;
 using Azure.Core;
 using Azure.Identity;
 using Microsoft.TeamFoundation.Build.WebApi;
@@ -213,12 +214,11 @@ namespace AcuTools.Services.Azure
 
                 outputFilePath = ResolveOutputFilePath(parameters, build);
 
-                using (var httpClient = new HttpClient() { Timeout = TimeSpan.FromMinutes(30) })
                 using (var request = new HttpRequestMessage(HttpMethod.Get, downloadUrl))
                 {
                     request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
 
-                    using (var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+                    using (var response = await SharedHttpClient.SendAsync(SharedHttpClient.Default, request, TimeSpan.FromMinutes(30), cancellationToken))
                     {
                         response.EnsureSuccessStatusCode();
 

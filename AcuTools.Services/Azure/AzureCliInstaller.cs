@@ -1,3 +1,4 @@
+using AcuTools.Services.Http;
 using System.Diagnostics;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -10,17 +11,7 @@ namespace AcuTools.Services.Azure
         private const string InstallerUrl = "https://aka.ms/installazurecliwindowsx64";
         private const string MicrosoftSubject = "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US";
         private readonly SemaphoreSlim _installLock = new SemaphoreSlim(1, 1);
-        private readonly HttpClient _httpClient = CreateHttpClient();
         private readonly Guid _winTrustActionGenericVerifyV2 = new Guid("00AAC56B-CD44-11D0-8CC2-00C04FC295EE");
-
-        private static HttpClient CreateHttpClient()
-        {
-#if NETFRAMEWORK
-            // .NET Framework 4.7.2 does not enable TLS 1.2 by default, which the Microsoft download endpoints require.
-            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
-#endif
-            return new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-        }
 
         public async Task EnsureInstalledAsync(IProgress<string>? progress, Func<bool>? confirmInstall, CancellationToken cancellationToken)
         {
@@ -43,7 +34,7 @@ namespace AcuTools.Services.Azure
                 try
                 {
                     progress?.Report("Downloading the official Azure CLI installer...");
-                    using (var response = await _httpClient.GetAsync(InstallerUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+                    using (var response = await SharedHttpClient.GetAsync(SharedHttpClient.Default, InstallerUrl, TimeSpan.FromMinutes(10), cancellationToken))
                     {
                         response.EnsureSuccessStatusCode();
                         if (response.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps)

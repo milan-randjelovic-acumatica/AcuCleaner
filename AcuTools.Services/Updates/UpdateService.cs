@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Text.RegularExpressions;
+using AcuTools.Services.Http;
 
 namespace AcuTools.Services.Updates
 {
@@ -31,21 +32,12 @@ namespace AcuTools.Services.Updates
         // The releases/latest page redirects to releases/tag/<tag>; reading the redirect avoids the rate-limited REST API.
         public async Task<string?> GetLatestTagAsync(CancellationToken cancellationToken)
         {
-#if NETFRAMEWORK
-            // .NET Framework 4.7.2 does not enable TLS 1.2 by default, which GitHub requires.
-            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
-#endif
             Uri? location;
-            using (var handler = new HttpClientHandler { AllowAutoRedirect = false })
-            using (var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) })
+            using (var response = await SharedHttpClient.GetAsync(SharedHttpClient.NoRedirect, LatestReleaseUrl, TimeSpan.FromSeconds(15), cancellationToken).ConfigureAwait(false))
             {
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("AcuTools");
-                using (var response = await client.GetAsync(LatestReleaseUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
-                {
-                    location = response.Headers.Location;
-                    if (location != null && !location.IsAbsoluteUri)
-                        location = new Uri(new Uri(LatestReleaseUrl), location);
-                }
+                location = response.Headers.Location;
+                if (location != null && !location.IsAbsoluteUri)
+                    location = new Uri(new Uri(LatestReleaseUrl), location);
             }
 
             var path = location?.AbsolutePath;
@@ -66,9 +58,6 @@ namespace AcuTools.Services.Updates
         /// </summary>
         public async Task DownloadAndInstallAsync(string tag, string targetPath, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
         {
-#if NETFRAMEWORK
-            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
-#endif
             var newPath = targetPath + NewFileSuffix;
             var oldPath = targetPath + OldFileSuffix;
             var assetUrl = $"{ReleasesPageUrl}download/{Uri.EscapeDataString(tag)}/{AssetName}";
@@ -104,9 +93,6 @@ namespace AcuTools.Services.Updates
         /// <summary>Downloads the Visual Studio extension package of the release to a temp folder and returns its path.</summary>
         public async Task<string> DownloadVsixAsync(string tag, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
         {
-#if NETFRAMEWORK
-            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
-#endif
             var folder = Path.Combine(Path.GetTempPath(), "AcuTools");
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, $"AcuToolsVSExtension-{tag}.vsix");
@@ -133,9 +119,7 @@ namespace AcuTools.Services.Updates
             var assetUrl = $"{ReleasesPageUrl}download/{Uri.EscapeDataString(tag)}/{assetName}";
             progress?.Report($"Downloading AcuTools {tag}...");
 
-            using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("AcuTools");
-            using var response = await client.GetAsync(assetUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var response = await SharedHttpClient.GetAsync(SharedHttpClient.Default, assetUrl, TimeSpan.FromMinutes(10), cancellationToken).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
 
             var total = response.Content.Headers.ContentLength;
