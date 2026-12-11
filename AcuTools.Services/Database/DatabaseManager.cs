@@ -1,4 +1,3 @@
-using AcuTools.Models;
 using AcuTools.Services.Common;
 using Microsoft.Data.SqlClient;
 
@@ -6,6 +5,12 @@ namespace AcuTools.Services.Database
 {
     public class DatabaseManager : ICleanupService
     {
+        private readonly List<string> ConnectionStrings = new List<string>()
+        {
+            @"Server=(localdb)\MSSQLLocalDB;Integrated Security=true;TrustServerCertificate=True;",
+            @"Server=localhost;Integrated Security=true;TrustServerCertificate=True;",
+        };
+
         private readonly IProgress<string>? _progressHandler;
 
         public DatabaseManager()
@@ -21,7 +26,7 @@ namespace AcuTools.Services.Database
         {
             var result = new List<IISApp>();
 
-            foreach (var connectionString in Constants.ConnectionStrings)
+            foreach (var connectionString in ConnectionStrings)
             {
                 using (var connection = new SqlConnection(connectionString))
                 {

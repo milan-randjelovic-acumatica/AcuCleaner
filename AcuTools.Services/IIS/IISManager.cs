@@ -1,4 +1,3 @@
-using AcuTools.Models;
 using AcuTools.Services.Common;
 using Microsoft.Web.Administration;
 using System.ServiceProcess;
@@ -7,6 +6,7 @@ namespace AcuTools.Services.IIS
 {
     public class IISManager : ICleanupService
     {
+        private const string TemporaryAspFiles = "TemporaryAspFiles";
         private readonly IProgress<string>? _progressHandler;
 
         public IISManager()
@@ -81,7 +81,7 @@ namespace AcuTools.Services.IIS
                             InstanceUrl = $"http://localhost/{instanceName}",
                             Path = path.NormalizePath(),
                             RootPath = rootPath.NormalizePath(),
-                            AspTempFilesPath = Path.Combine(rootPath, Constants.TemporaryAspFiles, instanceName).NormalizePath(),
+                            AspTempFilesPath = Path.Combine(rootPath, TemporaryAspFiles, instanceName).NormalizePath(),
                             DatabaseName = string.Empty,
                             DatabaseConnectionString = string.Empty,
                             RegistryPath = string.Empty,

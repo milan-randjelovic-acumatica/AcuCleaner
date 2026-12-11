@@ -1,4 +1,3 @@
-using AcuTools.Models;
 using AcuTools.Services.Common;
 using System.Diagnostics;
 using System.Security.AccessControl;
@@ -8,6 +7,12 @@ namespace AcuTools.Services.FileSystem
 {
     public class FileSystemManager : ICleanupService
     {
+        private const string TemporaryAspFiles = "TemporaryAspFiles";
+        private const string Snapshots = "Snapshots";
+        private const string Customization = "Customization";
+        private const string BackUp = "BackUp";
+        private const string Sites = "Sites";
+
         private readonly IProgress<string>? _progressHandler;
 
         public FileSystemManager()
@@ -50,21 +55,21 @@ namespace AcuTools.Services.FileSystem
                         continue;
                     }
 
-                    if (folderName == Constants.TemporaryAspFiles)
+                    if (folderName == TemporaryAspFiles)
                     {
                         ProcessSpecialFolder(path, result, (app, normalizedPath) => app.AspTempFilesPath = normalizedPath);
                     }
-                    else if (folderName == Constants.Snapshots)
+                    else if (folderName == Snapshots)
                     {
                         ProcessSpecialFolder(path, result, (app, normalizedPath) => app.SnapshotPath = normalizedPath);
                     }
-                    else if (folderName == Constants.Customization)
+                    else if (folderName == Customization)
                     {
                         ProcessSpecialFolder(path, result, (app, normalizedPath) => app.CustomizationPath = normalizedPath);
                     }
-                    else if (folderName == Constants.BackUp)
+                    else if (folderName == BackUp)
                     {
-                        ProcessSpecialFolder(Path.Combine(path, Constants.Sites), result, (app, normalizedPath) => app.BackupPath = normalizedPath);
+                        ProcessSpecialFolder(Path.Combine(path, Sites), result, (app, normalizedPath) => app.BackupPath = normalizedPath);
                     }
                     else
                     {

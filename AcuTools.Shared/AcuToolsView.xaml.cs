@@ -1,13 +1,11 @@
 using AcuTools.Models;
+using AcuTools.Services.Common;
 using AcuTools.Services;
 using AcuTools.Services.Azure;
-using AcuTools.Services.Common;
 using AcuTools.Services.Updates;
 using Microsoft.TeamFoundation.Build.WebApi;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.IO;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
