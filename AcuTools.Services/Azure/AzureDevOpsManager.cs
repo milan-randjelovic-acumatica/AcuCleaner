@@ -222,10 +222,37 @@ namespace AcuTools.Services.Azure
                     {
                         response.EnsureSuccessStatusCode();
 
+                        var totalBytes = response.Content.Headers.ContentLength;
+
                         using (var artifactStream = await response.Content.ReadAsStreamAsync())
                         using (var fileStream = new FileStream(outputFilePath, FileMode.Create, FileAccess.Write))
                         {
-                            await artifactStream.CopyToAsync(fileStream, 81920, cancellationToken);
+                            var buffer = new byte[81920];
+                            long receivedBytes = 0;
+                            var lastReported = -1;
+                            int read;
+                            while ((read = await artifactStream.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
+                            {
+                                await fileStream.WriteAsync(buffer, 0, read, cancellationToken);
+                                receivedBytes += read;
+
+                                var receivedMb = receivedBytes / 1048576.0;
+                                if (totalBytes is > 0)
+                                {
+                                    var percent = (int)(receivedBytes * 100 / totalBytes.Value);
+                                    if (percent == lastReported)
+                                        continue;
+
+                                    lastReported = percent;
+                                    _progressHandler?.Report($"Downloading package {build.BuildNumber}: {receivedMb:F1} / {totalBytes.Value / 1048576.0:F1} MB ({percent}%)");
+                                }
+                                else if ((int)receivedMb != lastReported)
+                                {
+                                    // The server did not announce a size, so only the downloaded amount can be shown.
+                                    lastReported = (int)receivedMb;
+                                    _progressHandler?.Report($"Downloading package {build.BuildNumber}: {receivedMb:F1} MB");
+                                }
+                            }
                         }
                     }
                 }
