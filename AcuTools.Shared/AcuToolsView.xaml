@@ -800,15 +800,6 @@
                                                             <Binding Path="Result"/>
                                                         </MultiBinding>
                                                     </Button.IsEnabled>
-                                                    <!-- A resource rather than Button.ContextMenu, so that a right click on the button shows the row's context menu instead. -->
-                                                    <Button.Resources>
-                                                        <ContextMenu x:Key="DownloadMenu">
-                                                            <MenuItem Header="Download" Tag="Download" Click="DownloadMenuItem_Click"/>
-                                                            <MenuItem Header="Download &amp; Install" Tag="DownloadInstall" Click="DownloadAndInstallMenuItem_Click"/>
-                                                            <MenuItem Header="Install" Tag="Install" ToolTip="Install the package already downloaded to the output folder" Click="InstallMenuItem_Click"/>
-                                                            <MenuItem Header="Remove" Tag="Remove" ToolTip="Delete the downloaded package and its extracted folder" Click="RemoveMenuItem_Click"/>
-                                                        </ContextMenu>
-                                                    </Button.Resources>
                                                 </Button>
                                                 </Grid>
                                             </DataTemplate>

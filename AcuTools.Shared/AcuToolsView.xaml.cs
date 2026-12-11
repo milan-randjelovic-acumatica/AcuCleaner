@@ -1027,13 +1027,25 @@ namespace AcuTools.Shared
 
         private void ButtonDownloadMenu_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is not Button { DataContext: Build build } button || button.Resources["DownloadMenu"] is not ContextMenu menu || !CanDownload)
+            if (sender is not Button { DataContext: Build build } button || !CanDownload)
                 return;
 
-            UpdatePackageMenuItems(menu.Items.OfType<MenuItem>(), build, hideNotApplicable: true);
+            // Opens the same context menu as a right click on the row, so that all actions behave identically.
+            var row = FindVisualParent<DataGridRow>(button);
+            var grid = azureDevOpsItemsGrid;
+            var menu = grid.ContextMenu;
+            if (row == null || menu == null)
+                return;
 
-            menu.PlacementTarget = button;
+            grid.SelectedItems.Clear();
+            row.IsSelected = true;
+            row.Focus();
+
+            UpdatePackageMenuItems(menu.Items.OfType<MenuItem>().Where(i => i.Tag is string), build);
+
+            menu.PlacementTarget = grid;
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.PlacementRectangle = new Rect(button.TranslatePoint(new Point(0, 0), grid), button.RenderSize);
             menu.IsOpen = true;
         }
 
@@ -1080,7 +1092,7 @@ namespace AcuTools.Shared
                     case "Download":
                     case "DownloadInstall":
                         item.Visibility = hideNotApplicable && isDownloaded ? Visibility.Collapsed : Visibility.Visible;
-                        item.IsEnabled = canDownload;
+                        item.IsEnabled = canDownload && !isDownloaded;
                         break;
                     case "Install":
                     case "Remove":
